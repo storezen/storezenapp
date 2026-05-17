@@ -3,10 +3,9 @@ import { authenticate } from "../middlewares/authenticate";
 import { requirePermission } from "../middlewares/rbac";
 import {
   getOrdersController,
-  getOrderController,
-  updateOrderController,
-  deleteOrderController,
-  createOrderController,
+  getOrderByIdController,
+  updateOrderStatusController,
+  bulkStatusController,
 } from "../controllers/orders.controller";
 
 const router = Router();
@@ -17,15 +16,12 @@ const router = Router();
 router.get("/", authenticate, requirePermission("orders:read"), getOrdersController);
 
 // Get single order (viewer+)
-router.get("/:id", authenticate, requirePermission("orders:read"), getOrderController);
+router.get("/:id", authenticate, requirePermission("orders:read"), getOrderByIdController);
 
-// Create order (manager+)
-router.post("/", authenticate, requirePermission("orders:create"), createOrderController);
+// Bulk update status
+router.post("/bulk-status", authenticate, requirePermission("orders:update"), bulkStatusController);
 
-// Update order (manager+)
-router.put("/:id", authenticate, requirePermission("orders:update"), updateOrderController);
-
-// Delete order (admin+)
-router.delete("/:id", authenticate, requirePermission("orders:delete"), deleteOrderController);
+// Update order status (manager+)
+router.put("/:id/status", authenticate, requirePermission("orders:update"), updateOrderStatusController);
 
 export default router;

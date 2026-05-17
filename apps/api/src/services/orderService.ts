@@ -340,6 +340,23 @@ export async function processOrderConfirmationReply(phone: string, body: string)
     return { ok: true, handled: false };
   }
 
+  // Build store + order payload for WhatsApp (needed by webhook for invalid replies)
+  const store = await findStoreById(order.storeId);
+  const storePayload = store ? {
+    id: store.id,
+    name: store.name,
+    ownerPhone: store.whatsappNumber ?? undefined,
+    whatsappInstanceId: store.whatsappInstance ?? undefined,
+    whatsappToken: store.whatsappApiKey ?? undefined,
+  } : null;
+  const orderPayload = {
+    id: order.id,
+    total: String(order.total),
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    storeId: order.storeId,
+  };
+
   if (normalized === "1") {
     // Customer confirmed
     await updateStatus(order.id, "confirmed", order.storeId);
@@ -354,7 +371,7 @@ export async function processOrderConfirmationReply(phone: string, body: string)
     return { ok: true, handled: true };
   }
 
-  return { ok: true, handled: true, invalid: true };
+  return { ok: true, handled: true, invalid: true, orderPayload, storePayload };
 }
 
 // ── Track Order ────────────────────────────────────────────────────────────────
@@ -425,7 +442,7 @@ export async function listStoreOrders(
 
 // ── Helper Functions ───────────────────────────────────────────────────────────
 
-function normalizePhoneDigits(input: string): string {
+export function normalizePhoneDigits(input: string): string {
   return String(input ?? "").replace(/\D/g, "");
 }
 

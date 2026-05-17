@@ -12,6 +12,15 @@
     },
     {
       "path": "../../packages/lib/api-zod"
+    },
+    {
+      "path": "../../packages/ai"
+    },
+    {
+      "path": "../../packages/shipping"
+    },
+    {
+      "path": "../../packages/whatsapp"
     }
   ]
 }

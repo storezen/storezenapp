@@ -1,12 +1,11 @@
+import { withSentryConfig } from "@sentry/nextjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
   trailingSlash: false,
-  // Compression
   compress: true,
-  // Image optimization (Vercel handles this automatically)
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
@@ -14,7 +13,6 @@ const nextConfig = {
       { protocol: "http", hostname: "**" },
     ],
   },
-  // Security headers
   async headers() {
     return [
       {
@@ -24,6 +22,7 @@ const nextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-XSS-Protection', value: '1; mode=block' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         ],
       },
     ];
@@ -37,7 +36,14 @@ const nextConfig = {
       { source: "/dashboard/products/:path+", destination: "/catalog/:path+", permanent: true },
     ];
   },
-  // Note: optimizeCss removed - Vercel handles CSS automatically
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "storezen",
+  project: "web",
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  hideSourceMaps: true,
+  disableLogger: true,
+  telemetry: false,
+});

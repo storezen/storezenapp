@@ -6,6 +6,8 @@ export interface AuthUser {
   email: string;
   storeId: string | null;
   role: "owner" | "admin" | "manager" | "viewer" | null;
+  plan: string | null;
+  isAdmin: boolean;
 }
 
 declare global {
@@ -31,6 +33,8 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
       email: payload.email,
       storeId: payload.storeId,
       role: payload.role,
+      plan: payload.plan,
+      isAdmin: payload.plan === "admin",
     };
     return next();
   } catch {

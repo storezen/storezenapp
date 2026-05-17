@@ -96,7 +96,7 @@ CREATE TABLE "cms_translations" (
 	"updated_at" timestamp with time zone DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "inventory_history" (
+CREATE TABLE IF NOT EXISTS "inventory_history" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"product_id" uuid NOT NULL,
 	"store_id" uuid NOT NULL,
@@ -110,6 +110,13 @@ CREATE TABLE "inventory_history" (
 	"created_at" timestamp with time zone DEFAULT now()
 );
 --> statement-breakpoint
+-- Migrate columns if table existed from 0009 with old schema
+ALTER TABLE "inventory_history" DROP COLUMN IF EXISTS "change_type";--> statement-breakpoint
+ALTER TABLE "inventory_history" DROP COLUMN IF EXISTS "delta";--> statement-breakpoint
+ALTER TABLE "inventory_history" ADD COLUMN IF NOT EXISTS "quantity_change" integer NOT NULL DEFAULT 0;--> statement-breakpoint
+ALTER TABLE "inventory_history" ADD COLUMN IF NOT EXISTS "reference_id" uuid;--> statement-breakpoint
+ALTER TABLE "inventory_history" ADD COLUMN IF NOT EXISTS "note" text;--> statement-breakpoint
+ALTER TABLE "inventory_history" ADD COLUMN IF NOT EXISTS "created_by" uuid;--> statement-breakpoint
 CREATE TABLE "order_events" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"order_id" uuid NOT NULL,
@@ -121,7 +128,7 @@ CREATE TABLE "order_events" (
 	"created_at" timestamp with time zone DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "stock_reservations" (
+CREATE TABLE IF NOT EXISTS "stock_reservations" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"product_id" uuid NOT NULL,
 	"store_id" uuid NOT NULL,
@@ -132,20 +139,20 @@ CREATE TABLE "stock_reservations" (
 	"status" varchar(20) DEFAULT 'pending'
 );
 --> statement-breakpoint
-ALTER TABLE "bundle_items" DROP CONSTRAINT "bundle_items_bundle_id_bundles_id_fk";
+ALTER TABLE "bundle_items" DROP CONSTRAINT IF EXISTS "bundle_items_bundle_id_bundles_id_fk";
 --> statement-breakpoint
-ALTER TABLE "bundle_items" DROP CONSTRAINT "bundle_items_product_id_products_id_fk";
+ALTER TABLE "bundle_items" DROP CONSTRAINT IF EXISTS "bundle_items_product_id_products_id_fk";
 --> statement-breakpoint
-ALTER TABLE "bundles" DROP CONSTRAINT "bundles_store_id_stores_id_fk";
+ALTER TABLE "bundles" DROP CONSTRAINT IF EXISTS "bundles_store_id_stores_id_fk";
 --> statement-breakpoint
-ALTER TABLE "products" DROP CONSTRAINT "products_store_id_stores_id_fk";
+ALTER TABLE "products" DROP CONSTRAINT IF EXISTS "products_store_id_stores_id_fk";
 --> statement-breakpoint
 ALTER TABLE "bundles" ALTER COLUMN "discount_value" DROP DEFAULT;--> statement-breakpoint
 ALTER TABLE "bundles" ALTER COLUMN "discount_value" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "bundles" ADD COLUMN "description" text;--> statement-breakpoint
-ALTER TABLE "products" ADD COLUMN "barcode" varchar(120);--> statement-breakpoint
-ALTER TABLE "products" ADD COLUMN "sort_order" integer DEFAULT 0;--> statement-breakpoint
-ALTER TABLE "products" ADD COLUMN "publish_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "barcode" varchar(120);--> statement-breakpoint
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "sort_order" integer DEFAULT 0;--> statement-breakpoint
+ALTER TABLE "products" ADD COLUMN IF NOT EXISTS "publish_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "cms_block_definitions" ADD CONSTRAINT "cms_block_definitions_store_id_stores_id_fk" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_media" ADD CONSTRAINT "cms_media_store_id_stores_id_fk" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cms_page_blocks" ADD CONSTRAINT "cms_page_blocks_page_id_cms_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."cms_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

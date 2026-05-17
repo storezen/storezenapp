@@ -16,6 +16,7 @@ import {
   Zap,
   Package,
   Settings,
+  Layout,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const navItems = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/products", label: "Products", icon: Package },
+  { href: "/admin/cms", label: "CMS", icon: Layout },
 ];
 
 const bottomNavItems = [

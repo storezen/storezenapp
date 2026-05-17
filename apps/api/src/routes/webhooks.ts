@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { sendMessage } from "@storepk/whatsapp";
-import { normalizePhoneDigits, processOrderConfirmationReply } from "../services/orders.service";
+import { normalizePhoneDigits, processOrderConfirmationReply } from "../services/orderService";
 
 const router = Router();
 

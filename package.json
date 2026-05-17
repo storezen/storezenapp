@@ -23,6 +23,7 @@
     "dev:web": "turbo run dev --filter=@storepk/web",
     "dev:all": "turbo run dev --parallel --filter=@storepk/api --filter=@storepk/web",
     "db:migrate": "pnpm --filter @storepk/api run db:migrate",
+    "db:migrate:run": "pnpm --filter @storepk/api run db:migrate:run",
     "db:seed": "pnpm --filter @storepk/api run db:seed"
   },
   "devDependencies": {

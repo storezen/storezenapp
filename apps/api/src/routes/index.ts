@@ -29,7 +29,7 @@ import storeCmsRouter from "./store-cms.routes.js";
 import visitorsRouter from "./visitors.js";
 import eventsRouter from "./events.js";
 
-import { getStoreBySlugController } from "../controllers/stores.controller";
+import { getStoreBySlugController, getMyStoreController, updateMyStoreController } from "../controllers/stores.controller";
 import { getPublicProductsController } from "../controllers/products.controller";
 import { placeOrderController } from "../controllers/orders.controller";
 
@@ -44,7 +44,7 @@ router.get("/stores/:slug", getStoreBySlugController);
 router.get("/products/public", getPublicProductsController);
 router.post("/orders", (req: any, res: any, next: any) => {
   if (!req.tenant) return res.status(400).json({ error: "TENANT_REQUIRED" });
-  placeOrderController(req, res, next);
+  placeOrderController(req, res);
 });
 
 router.use(healthRouter);
@@ -61,8 +61,8 @@ router.use(resolveTenant);
 router.use(authenticate);
 
 // Store management
-router.get("/stores", requirePermission("store:read"));
-router.put("/stores", requirePermission("store:update"));
+router.get("/stores", requirePermission("store:read"), getMyStoreController);
+router.put("/stores", requirePermission("store:update"), updateMyStoreController);
 
 // Products, Collections, Orders, Coupons
 router.use("/products", productsRouter);

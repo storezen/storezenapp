@@ -5,6 +5,8 @@ import pinoHttp from "pino-http";
 import cookieParser from "cookie-parser";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { initSentry, setupSentryErrorHandler } from "./lib/sentry";
+import { initCloudinary } from "./lib/cloudinary";
 import { corsMiddleware } from "./middlewares/cors";
 import { initializeWhatsAppAutomation, initializeWebSocket } from "./services/orders";
 import { initializeCourierAdapters } from "./services/courierRegistry";
@@ -25,6 +27,12 @@ export const io = new Server(httpServer, {
 // Initialize modules on startup
 async function initializeModules() {
   try {
+    // Initialize error monitoring
+    initSentry();
+
+    // Initialize media service
+    initCloudinary();
+
     // Initialize WhatsApp automation (event listeners)
     initializeWhatsAppAutomation();
     if (process.env.NODE_ENV !== "production") {
@@ -122,5 +130,15 @@ app.get('/', (req, res) => {
 });
 
 app.use("/api", router);
+
+// JSON 404 for unknown API routes (don't return HTML)
+app.use((req, res) => {
+  if (req.path.startsWith("/api")) {
+    res.status(404).json({ error: "NOT_FOUND", message: `Route not found: ${req.method} ${req.path}` });
+  }
+});
+
+// Sentry error handler (must be last error handler)
+setupSentryErrorHandler(app);
 
 export { httpServer };

@@ -1,5 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, storesTable } from "../db";
 
 export interface TenantContext {
@@ -20,15 +20,13 @@ declare global {
  * Tenant Resolution Middleware
  * Resolves store from (in priority order):
  * 1. Subdomain (storeSlug.storezen.com)
- * 2. Custom domain
- * 3. x-store-id header (fallback only)
+ * 2. x-store-id header (fallback)
  */
 export async function resolveTenant(req: Request, res: Response, next: NextFunction) {
   try {
     // Priority 1: Subdomain
     const host = req.headers.host;
     if (host) {
-      // Check for subdomain pattern: something.storezen.com or something.render.com
       const subdomain = extractSubdomain(host);
       if (subdomain && subdomain !== "www" && subdomain !== "api") {
         const store = await findStoreBySlug(subdomain);
@@ -43,20 +41,7 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
       }
     }
 
-    // Priority 2: Custom domain
-    if (host) {
-      const store = await findStoreByDomain(host);
-      if (store) {
-        req.tenant = {
-          storeId: store.id,
-          storeSlug: store.slug,
-          storeDomain: store.domain,
-        };
-        return next();
-      }
-    }
-
-    // Priority 3: x-store-id header (fallback - use cautiously)
+    // Priority 2: x-store-id header (fallback)
     const storeIdHeader = req.headers["x-store-id"];
     if (storeIdHeader && typeof storeIdHeader === "string") {
       const store = await findStoreById(storeIdHeader);
@@ -64,7 +49,7 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
         req.tenant = {
           storeId: store.id,
           storeSlug: store.slug,
-          storeDomain: store.domain,
+          storeDomain: null,
         };
         return next();
       }
@@ -82,28 +67,24 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
 }
 
 function extractSubdomain(host: string): string | null {
-  // Remove port if present
   const hostname = host.split(":")[0];
-  
-  // Check for common deployment domains
   const parts = hostname.split(".");
-  
+
   // For .onrender.com, .render.com, etc.
   if (parts.length >= 3) {
     return parts[0];
   }
-  
+
   // For localhost
   if (hostname === "localhost") {
     return null;
   }
-  
+
   // For custom domains with TLD
   if (parts.length >= 2) {
-    // Could be subdomain or custom domain - we'll check in resolution
     return parts[0];
   }
-  
+
   return null;
 }
 
@@ -111,18 +92,7 @@ async function findStoreBySlug(slug: string) {
   const [store] = await db
     .select()
     .from(storesTable)
-    .where(eq(storesTable.slug, slug))
-    .where(eq(storesTable.active, true))
-    .limit(1);
-  return store || null;
-}
-
-async function findStoreByDomain(domain: string) {
-  const [store] = await db
-    .select()
-    .from(storesTable)
-    .where(eq(storesTable.domain, domain))
-    .where(eq(storesTable.active, true))
+    .where(and(eq(storesTable.slug, slug), eq(storesTable.isActive, true)))
     .limit(1);
   return store || null;
 }
@@ -131,8 +101,7 @@ async function findStoreById(storeId: string) {
   const [store] = await db
     .select()
     .from(storesTable)
-    .where(eq(storesTable.id, storeId))
-    .where(eq(storesTable.active, true))
+    .where(and(eq(storesTable.id, storeId), eq(storesTable.isActive, true)))
     .limit(1);
   return store || null;
 }

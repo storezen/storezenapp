@@ -14,15 +14,15 @@ import { authenticate } from "../middlewares/authenticate";
 
 const router = Router();
 
-router.post("/auth/register", registerController);
-router.post("/auth/login", loginController);
-router.post("/auth/admin/login", adminLoginController);
-router.post("/auth/refresh", refreshController);
-router.post("/auth/password/forgot", forgotPasswordController);
-router.post("/auth/password/reset", resetPasswordController);
-router.get("/auth/me", authenticate, meController);
-router.put("/auth/profile", authenticate, updateProfileController);
-router.put("/auth/password/change", authenticate, changePasswordController);
+router.post("/register", registerController);
+router.post("/login", loginController);
+router.post("/admin/login", adminLoginController);
+router.post("/refresh", refreshController);
+router.post("/password/forgot", forgotPasswordController);
+router.post("/password/reset", resetPasswordController);
+router.get("/me", authenticate, meController);
+router.put("/profile", authenticate, updateProfileController);
+router.put("/password/change", authenticate, changePasswordController);
 
 export default router;
 

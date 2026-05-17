@@ -4,7 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getPublicStoreBySlug } from "@/services/catalog.service";
 import { getDefaultHomepageContent, type HomePageContentV1 } from "@/lib/cms/homepage-block-types";
 
-const STORE_SLUG = process.env.NEXT_PUBLIC_STORE_SLUG || "demo";
+function resolveStoreSlug(): string {
+  if (typeof document !== "undefined") {
+    const match = document.cookie.match(/(?:^|;\s*)store_slug=([^;]*)/);
+    if (match) return match[1];
+  }
+  return process.env.NEXT_PUBLIC_STORE_SLUG || "demo";
+}
+
+const STORE_SLUG = resolveStoreSlug();
 
 export type PublicStoreData = Awaited<ReturnType<typeof getPublicStoreBySlug>>;
 

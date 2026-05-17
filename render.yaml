@@ -1,13 +1,23 @@
 services:
   # ===========================
+  # PostgreSQL Database
+  # ===========================
+  - name: storezen-db
+    type: postgresql
+    plan: free
+    region: oregon
+    ipAllowList: []
+
+  # ===========================
   # API Backend (Express.js)
   # ===========================
   - name: storezen-api
     type: web
     region: oregon
-    buildCommand: pnpm install && pnpm --filter @storepk/api run build
-    postDeployCommand: cd apps/api && pnpm run db:push
+    env: node
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @storepk/api run build
     startCommand: node apps/api/dist/index.mjs
+    healthCheckPath: /api/healthz
     envVars:
       - key: NODE_ENV
         value: production
@@ -16,7 +26,47 @@ services:
       - key: DATABASE_URL
         fromDatabase:
           name: storezen-db
-          property: internalDatabaseUrl
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@storepk.com
+      - key: ADMIN_PASSWORD
+        value: changeme123
+      - key: FRONTEND_ORIGINS
+        value: https://zorvik.pk,https://www.zorvik.pk,https://storezen-web.onrender.com
+      - key: STORE_PUBLIC_ROOT_DOMAIN
+        value: zorvik.pk
+      - key: LOG_LEVEL
+        value: info
+      - key: WHATSAPP_WEBHOOK_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PG_CONNECTION_TIMEOUT_MS
+        value: "30000"
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: ULTRAMSG_INSTANCE_ID
+        sync: false
+      - key: ULTRAMSG_TOKEN
+        sync: false
+      - key: POSTEX_API_KEY
+        sync: false
+      - key: POSTEX_API_URL
+        value: https://api.postex.pk
+      - key: DEFAULT_COURIER
+        value: postex
+      - key: SENTRY_DSN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
 
   # ===========================
   # Web Frontend (Next.js)
@@ -24,22 +74,25 @@ services:
   - name: storezen-web
     type: web
     region: oregon
-    buildCommand: pnpm install && pnpm --filter @storepk/web run build
-    startCommand: pnpm --filter @storepk/web start
+    env: node
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @storepk/web run build
+    startCommand: pnpm --filter @storepk/web start -- -p $PORT
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "8080"
       - key: NEXT_PUBLIC_API_URL
-        value: https://storezen-api.onrender.com
-      - key: NEXT_PUBLIC_STORE_URL
-        value: https://storezen-web.onrender.com
-
-  # ===========================
-  # Database
-  # ===========================
-databases:
-  - name: storezen-db
-    plan: free
-    region: oregon
+        value: https://api.zorvik.pk/api
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://zorvik.pk
+      - key: NEXT_PUBLIC_STORE_NAME
+        value: Zorvik Store
+      - key: NEXT_PUBLIC_STORE_SLUG
+        value: demo
+      - key: NEXT_PUBLIC_WHATSAPP
+        value: "923001234567"
+      - key: NEXT_PUBLIC_PHONE
+        value: "+92 300 1234567"
+      - key: NEXT_PUBLIC_SENTRY_DSN
+        sync: false

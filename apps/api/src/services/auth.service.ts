@@ -1,14 +1,27 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or } from "drizzle-orm";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { db, storesTable, usersTable, storeUsersTable, ROLES } from "@storepk/db";
+import { logger } from "../lib/logger";
+import { sendPasswordResetEmail } from "../lib/email";
+import { db, storesTable, usersTable, storeUsersTable, cmsPagesTable, storePagesTable } from "../db";
+import { DEFAULT_HOME_PAGE } from "../lib/home-page";
+import {
+  createRefreshToken,
+  findValidRefreshToken,
+  revokeRefreshToken,
+  createPasswordResetToken,
+  findValidPasswordResetToken,
+  markPasswordResetTokenUsed,
+  updateUserPassword,
+} from "../repositories/auth.repository";
 
-type AuthPayload = {
+export type AuthPayload = {
   userId: string;
   email: string;
   storeId: string | null;
   role: "owner" | "admin" | "manager" | "viewer" | null;
+  plan: string | null;
 };
 
 function getJwtSecret() {
@@ -42,94 +55,108 @@ async function issueRefreshToken(userId: string) {
   const raw = randomBytes(48).toString("hex");
   const tokenHash = hashOpaqueToken(raw);
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  
-  await db.insert(storeUsersTable).onConflictDoNothing().values({
-    id: randomUUID(),
-    userId,
-    storeId: "system",
-    role: "viewer",
-    status: "active",
-  }).catch(() => {});
-  
+
+  await createRefreshToken(userId, tokenHash, expiresAt);
+
   return raw;
 }
 
 export async function register(name: string, email: string, password: string) {
-  const [existing] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.email, email))
-    .limit(1);
-  
-  if (existing) {
-    throw new Error("Email already exists");
-  }
-
   const hashed = await bcrypt.hash(password, 10);
-  
-  const [user] = await db
-    .insert(usersTable)
-    .values({
-      id: randomUUID(),
-      name,
-      email,
-      password: hashed,
-    })
-    .returning();
 
-  // Create store
-  const baseSlug = slugify(name) || "store";
-  let finalSlug = baseSlug;
-  let counter = 1;
-
-  while (true) {
-    const [existingStore] = await db
+  const result = await db.transaction(async (tx) => {
+    // 1. Check duplicate email inside transaction
+    const [existing] = await tx
       .select()
-      .from(storesTable)
-      .where(eq(storesTable.slug, finalSlug))
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
       .limit(1);
-    if (!existingStore) break;
-    counter += 1;
-    finalSlug = `${baseSlug}-${counter}`;
-  }
+    if (existing) throw new Error("Email already exists");
 
-  const [store] = await db
-    .insert(storesTable)
-    .values({
+    // 2. Create user
+    const userId = randomUUID();
+    const [user] = await tx
+      .insert(usersTable)
+      .values({ id: userId, name, email, password: hashed })
+      .returning();
+
+    // 3. Generate unique slug
+    const baseSlug = slugify(name) || "store";
+    let finalSlug = baseSlug;
+    let counter = 1;
+    while (true) {
+      const [existingStore] = await tx
+        .select()
+        .from(storesTable)
+        .where(eq(storesTable.slug, finalSlug))
+        .limit(1);
+      if (!existingStore) break;
+      counter += 1;
+      finalSlug = `${baseSlug}-${counter}`;
+    }
+
+    // 4. Create store
+    const storeId = randomUUID();
+    const [store] = await tx
+      .insert(storesTable)
+      .values({
+        id: storeId,
+        userId: user.id,
+        name: `${name}'s Store`,
+        slug: finalSlug,
+      })
+      .returning();
+
+    // 5. Link user to store as owner
+    await tx.insert(storeUsersTable).values({
       id: randomUUID(),
-      name: `${name}'s Store`,
-      slug: finalSlug,
-      plan: "free",
+      userId: user.id,
+      storeId: store.id,
+      role: "owner",
       status: "active",
-    })
-    .returning();
+      joinedAt: new Date(),
+    });
 
-  // Link user to store as owner
-  await db.insert(storeUsersTable).values({
-    id: randomUUID(),
-    userId: user.id,
-    storeId: store.id,
-    role: ROLES.OWNER,
-    status: "active",
-    joinedAt: new Date(),
+    // 6. Seed CMS default homepage page
+    const pageId = randomUUID();
+    await tx.insert(cmsPagesTable).values({
+      id: pageId,
+      storeId: store.id,
+      title: "Homepage",
+      slug: "homepage",
+      kind: "homepage",
+      layout: DEFAULT_HOME_PAGE.blocks,
+      isPublished: true,
+    });
+
+    // 7. Seed store_pages for backward compat with existing renderers
+    await tx.insert(storePagesTable).values({
+      id: randomUUID(),
+      storeId: store.id,
+      homeBlocks: DEFAULT_HOME_PAGE,
+    });
+
+    return { user, store };
   });
 
+  // Tokens outside transaction (no DB risk)
   const token = generateToken({
-    userId: user.id,
-    email: user.email,
-    storeId: store.id,
+    userId: result.user.id,
+    email: result.user.email,
+    storeId: result.store.id,
     role: "owner",
+    plan: result.user.plan ?? null,
   });
 
-  const refreshToken = await issueRefreshToken(user.id);
+  const refreshToken = await issueRefreshToken(result.user.id);
 
   return {
     user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      storeId: store.id,
-      storeSlug: store.slug,
+      id: result.user.id,
+      name: result.user.name,
+      email: result.user.email,
+      storeId: result.store.id,
+      storeSlug: result.store.slug,
       role: "owner",
     },
     token,
@@ -157,8 +184,7 @@ export async function login(email: string, password: string) {
   const [storeUser] = await db
     .select()
     .from(storeUsersTable)
-    .where(eq(storeUsersTable.userId, user.id))
-    .where(eq(storeUsersTable.status, "active"))
+    .where(and(eq(storeUsersTable.userId, user.id), eq(storeUsersTable.status, "active")))
     .orderBy(storeUsersTable.joinedAt)
     .limit(1);
 
@@ -170,14 +196,15 @@ export async function login(email: string, password: string) {
     email: user.email,
     storeId,
     role: role as AuthPayload["role"],
+    plan: user.plan ?? null,
   });
 
   const refreshToken = await issueRefreshToken(user.id);
 
-  let storeSlug = null;
+  let storeSlug: string | undefined;
   if (storeId) {
     const [store] = await db.select().from(storesTable).where(eq(storesTable.id, storeId)).limit(1);
-    storeSlug = store?.slug || null;
+    storeSlug = store?.slug;
   }
 
   return {
@@ -188,6 +215,7 @@ export async function login(email: string, password: string) {
       storeId,
       storeSlug,
       role,
+      plan: user.plan,
     },
     token,
     refreshToken,
@@ -196,23 +224,139 @@ export async function login(email: string, password: string) {
 
 export async function refreshAccessToken(refreshToken: string) {
   const tokenHash = hashOpaqueToken(refreshToken);
-  
+
+  const storedToken = await findValidRefreshToken(tokenHash);
+  if (!storedToken) {
+    throw new Error("Invalid refresh token");
+  }
+
   const [user] = await db
     .select()
     .from(usersTable)
-    .where(eq(usersTable.id, "system")) // Placeholder
+    .where(eq(usersTable.id, storedToken.userId))
     .limit(1);
-    
+
   if (!user) {
     throw new Error("Invalid refresh token");
   }
 
+  // Get user's store role
+  const [storeUser] = await db
+    .select()
+    .from(storeUsersTable)
+    .where(and(eq(storeUsersTable.userId, user.id), eq(storeUsersTable.status, "active")))
+    .limit(1);
+
+  const storeId = storeUser?.storeId || null;
+  const role = storeUser?.role || null;
+
   const token = generateToken({
     userId: user.id,
     email: user.email,
-    storeId: null,
-    role: null,
+    storeId,
+    role: role as AuthPayload["role"],
+    plan: user.plan ?? null,
   });
 
-  return { token, refreshToken };
+  // Issue new refresh token (rotation)
+  const newRefreshToken = await issueRefreshToken(user.id);
+
+  // Revoke old one
+  await revokeRefreshToken(storedToken.id);
+
+  return { token, refreshToken: newRefreshToken };
+}
+
+export async function requestPasswordReset(email: string) {
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+
+  if (!user) {
+    // Don't reveal if email exists
+    return { message: "If the email exists, a reset link has been sent" };
+  }
+
+  const raw = randomBytes(32).toString("hex");
+  const tokenHash = hashOpaqueToken(raw);
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await createPasswordResetToken(user.id, tokenHash, expiresAt);
+
+  // Send email with reset link
+  const result = await sendPasswordResetEmail(user.email, raw);
+  if (!result.sent) {
+    logger.warn({ userId: user.id, error: result.error }, "Password reset email failed to send");
+  } else {
+    logger.info({ userId: user.id }, "Password reset email sent");
+  }
+
+  return { message: "If the email exists, a reset link has been sent" };
+}
+
+export async function resetPassword(token: string, newPassword: string) {
+  const tokenHash = hashOpaqueToken(token);
+
+  const storedToken = await findValidPasswordResetToken(tokenHash);
+  if (!storedToken) {
+    throw new Error("Invalid or expired reset token");
+  }
+
+  const hashed = await bcrypt.hash(newPassword, 10);
+  await updateUserPassword(storedToken.userId, hashed);
+  await markPasswordResetTokenUsed(storedToken.id);
+
+  return { message: "Password has been reset successfully" };
+}
+
+export async function updateProfile(userId: string, data: { name?: string; email?: string }) {
+  const [existing] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, data.email ?? ""))
+    .limit(1);
+
+  if (existing && existing.id !== userId) {
+    throw new Error("Email already exists");
+  }
+
+  const updateData: Record<string, string> = {};
+  if (data.name) updateData.name = data.name;
+  if (data.email) updateData.email = data.email;
+
+  if (Object.keys(updateData).length === 0) {
+    throw new Error("Nothing to update");
+  }
+
+  const [user] = await db
+    .update(usersTable)
+    .set(updateData)
+    .where(eq(usersTable.id, userId))
+    .returning({ id: usersTable.id, name: usersTable.name, email: usersTable.email });
+
+  return user;
+}
+
+export async function changePassword(userId: string, currentPassword: string, newPassword: string) {
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  const ok = await bcrypt.compare(currentPassword, user.password);
+  if (!ok) {
+    throw new Error("Current password is incorrect");
+  }
+
+  const hashed = await bcrypt.hash(newPassword, 10);
+  await updateUserPassword(userId, hashed);
+
+  return { message: "Password changed successfully" };
 }

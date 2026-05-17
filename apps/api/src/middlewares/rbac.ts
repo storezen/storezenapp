@@ -1,6 +1,8 @@
 import { type NextFunction, type Request, type Response } from "express";
-import { eq } from "drizzle-orm";
-import { db, storeUsersTable, ROLE_PERMISSIONS, type Role } from "@storepk/db";
+import { and, eq } from "drizzle-orm";
+import { db, storeUsersTable, ROLE_PERMISSIONS } from "../db";
+
+type Role = keyof typeof ROLE_PERMISSIONS;
 
 export type Permission = 
   | "store:read" | "store:update" | "store:delete"
@@ -46,9 +48,7 @@ export function requirePermission(permission: Permission) {
       const [storeUser] = await db
         .select()
         .from(storeUsersTable)
-        .where(eq(storeUsersTable.userId, userId))
-        .where(eq(storeUsersTable.storeId, storeId))
-        .where(eq(storeUsersTable.status, "active"))
+        .where(and(eq(storeUsersTable.userId, userId), eq(storeUsersTable.storeId, storeId), eq(storeUsersTable.status, "active")))
         .limit(1);
 
       if (!storeUser) {
@@ -59,7 +59,7 @@ export function requirePermission(permission: Permission) {
       const permissions = ROLE_PERMISSIONS[storeUser.role as Role] || [];
 
       // Check custom permissions (if any)
-      const customPermissions = storeUser.permissions || [];
+      const customPermissions = (storeUser.permissions as string[]) || [];
       const allPermissions = [...permissions, ...customPermissions];
 
       // Check if user has the required permission
@@ -99,9 +99,7 @@ export function requireRole(...allowedRoles: Role[]) {
       const [storeUser] = await db
         .select()
         .from(storeUsersTable)
-        .where(eq(storeUsersTable.userId, userId))
-        .where(eq(storeUsersTable.storeId, storeId))
-        .where(eq(storeUsersTable.status, "active"))
+        .where(and(eq(storeUsersTable.userId, userId), eq(storeUsersTable.storeId, storeId), eq(storeUsersTable.status, "active")))
         .limit(1);
 
       if (!storeUser) {
