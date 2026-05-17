@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { verifyToken } from "../services/auth.service";
+import { TOKEN_COOKIE } from "../lib/cookies";
 
 export interface AuthUser {
   id: string;
@@ -19,12 +20,20 @@ declare global {
 }
 
 export function authenticate(req: Request, res: Response, next: NextFunction) {
+  let token: string | undefined;
+
   const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "UNAUTHORIZED", message: "Missing or invalid authorization header" });
+  if (header?.startsWith("Bearer ")) {
+    token = header.slice("Bearer ".length);
   }
 
-  const token = header.slice("Bearer ".length);
+  if (!token) {
+    token = req.cookies?.[TOKEN_COOKIE];
+  }
+
+  if (!token) {
+    return res.status(401).json({ error: "UNAUTHORIZED", message: "Missing or invalid authorization header" });
+  }
 
   try {
     const payload = verifyToken(token);

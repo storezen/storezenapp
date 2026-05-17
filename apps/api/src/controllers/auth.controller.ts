@@ -1,6 +1,6 @@
 import { type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
-import { findUserById, updateUserById } from "../repositories/auth.repository";
+import { findUserById, updateUserById, revokeAllUserRefreshTokens } from "../repositories/auth.repository";
 import { db, usersTable } from "../db";
 import {
   changePassword,
@@ -20,6 +20,15 @@ import {
   resetPasswordSchema,
   updateProfileSchema,
 } from "../validators/auth.validator";
+import { tokenCookie, refreshCookie, clearAuthCookies } from "../lib/cookies";
+import { logger } from "../lib/logger";
+
+function setAuthCookies(res: Response, result: { token: string; refreshToken: string }) {
+  const [tName, tVal, tOpts] = tokenCookie(result.token);
+  const [rName, rVal, rOpts] = refreshCookie(result.refreshToken);
+  res.cookie(tName, tVal, tOpts);
+  res.cookie(rName, rVal, rOpts);
+}
 
 export async function registerController(req: Request, res: Response) {
   try {
@@ -28,6 +37,7 @@ export async function registerController(req: Request, res: Response) {
     const { name, email, password } = parsed.data;
 
     const result = await register(name, email.toLowerCase(), password);
+    setAuthCookies(res, result);
     return res.status(201).json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Registration failed";
@@ -43,6 +53,7 @@ export async function loginController(req: Request, res: Response) {
     const { email, password } = parsed.data;
 
     const result = await login(email.toLowerCase(), password);
+    setAuthCookies(res, result);
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Login failed";
@@ -61,12 +72,27 @@ export async function adminLoginController(req: Request, res: Response) {
     if (result.user.plan !== "admin") {
       return res.status(403).json({ error: "Admin access required" });
     }
-
+    setAuthCookies(res, result);
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Admin login failed";
     if (msg === "Invalid email or password") return res.status(401).json({ error: msg });
     return res.status(500).json({ error: msg });
+  }
+}
+
+export async function logoutController(req: Request, res: Response) {
+  try {
+    if (req.user?.id) {
+      await revokeAllUserRefreshTokens(req.user.id).catch(() => {});
+    }
+    const cookies = clearAuthCookies();
+    for (const [name, val, opts] of cookies) {
+      res.cookie(name, val, opts);
+    }
+    return res.json({ message: "Logged out" });
+  } catch {
+    return res.status(500).json({ error: "Logout failed" });
   }
 }
 
@@ -83,9 +109,18 @@ export async function meController(req: Request, res: Response) {
 
 export async function refreshController(req: Request, res: Response) {
   try {
-    const parsed = refreshSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const result = await refreshAccessToken(parsed.data.refreshToken);
+    let refreshToken = req.body.refreshToken;
+
+    if (!refreshToken) {
+      refreshToken = req.cookies?.refreshToken;
+    }
+
+    if (!refreshToken || refreshToken.length < 16) {
+      return res.status(401).json({ error: "Invalid refresh token" });
+    }
+
+    const result = await refreshAccessToken(refreshToken);
+    setAuthCookies(res, result);
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to refresh token";
@@ -150,4 +185,3 @@ export async function changePasswordController(req: Request, res: Response) {
     return res.status(500).json({ error: msg });
   }
 }
-

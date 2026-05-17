@@ -11,31 +11,23 @@ function logApiErr(method: string, path: string, status: number, errBody: string
   console.warn("[api:err]", { method, path, status, errBody: errBody.length > 500 ? errBody.slice(0, 500) + "…" : errBody });
 }
 
-/** Parse error body into human-readable message. */
 function parseErrorBody(body: string, status: number): string {
   const t = body.trim();
 
-  // JSON response
   if (t.startsWith("{")) {
     try {
       const p = JSON.parse(t) as Record<string, unknown>;
-      // String error field
       if (typeof p.error === "string" && p.error.length > 0) return p.error;
-      // Zod flatten formErrors
       if (Array.isArray(p.formErrors) && p.formErrors.length > 0) return p.formErrors.join("; ");
-      // Zod fieldErrors
       if (p.fieldErrors && typeof p.fieldErrors === "object") {
         const msgs = Object.values(p.fieldErrors as Record<string, unknown[]>).flat().filter(Boolean).map(String);
         if (msgs.length > 0) return msgs.slice(0, 5).join("; ");
       }
-      // Generic message field
       if (typeof p.message === "string" && p.message.length > 0) return p.message;
-      // Fallback: stringify the whole object
       return JSON.stringify(p);
     } catch { /* fall through */ }
   }
 
-  // HTML response (wrong server)
   if (t.startsWith("<!") || t.includes("<html")) {
     if (t.includes("Cannot GET") && t.includes("/api/")) {
       return "API not found. Set NEXT_PUBLIC_API_URL to your Express server URL.";
@@ -43,28 +35,77 @@ function parseErrorBody(body: string, status: number): string {
     return "Server returned HTML instead of JSON. Check your API URL.";
   }
 
-  // Truncate long plain-text errors
   if (t.length > 400) return `${t.slice(0, 200)}… (${status})`;
 
   return t || `Request failed (${status})`;
 }
 
-export async function apiFetch(url: string, opts: RequestInit = {}) {
+type FetchOpts = RequestInit & { skipAuth?: boolean };
+
+async function refreshToken(): Promise<string | null> {
+  try {
+    const res = await fetch(`${BASE}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+    });
+    if (!res.ok) return null;
+    const data = await res.json() as { token: string };
+    if (data.token) {
+      localStorage.setItem("token", data.token);
+      return data.token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function apiFetch(url: string, opts: FetchOpts = {}) {
   const path = String(BASE) + url;
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json", ...(opts.headers ?? {}) },
+  const token = opts.skipAuth ? undefined : localStorage.getItem("token");
+
+  let res = await fetch(path, {
+    method: opts.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(opts.headers ?? {}),
+    },
+    credentials: "include",
     ...opts,
   });
+
+  if (res.status === 401 && token && !opts.skipAuth) {
+    const newToken = await refreshToken();
+    if (newToken) {
+      res = await fetch(path, {
+        method: opts.method ?? "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${newToken}`,
+          ...(opts.headers ?? {}),
+        },
+        credentials: "include",
+        ...opts,
+      });
+    } else {
+      localStorage.removeItem("token");
+      throw new Error("Session expired. Please login again.");
+    }
+  }
+
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     logApiErr(opts.method ?? "GET", path, res.status, body);
     throw new Error(parseErrorBody(body, res.status));
   }
+
   logApiOk(opts.method ?? "GET", path, res.status);
   return res.json();
 }
 
-export async function authFetch(url: string, opts: RequestInit = {}) {
+export async function authFetch(url: string, opts: FetchOpts = {}) {
   const token = localStorage.getItem("token");
   if (!token) {
     throw new Error("Please login first");
@@ -78,7 +119,7 @@ export async function authFetch(url: string, opts: RequestInit = {}) {
   });
 }
 
-export async function authFetchText(url: string, opts: RequestInit = {}) {
+export async function authFetchText(url: string, opts: FetchOpts = {}) {
   const token = localStorage.getItem("token");
   const path = String(BASE) + url;
   const res = await fetch(path, {
@@ -88,6 +129,7 @@ export async function authFetchText(url: string, opts: RequestInit = {}) {
       ...(opts.headers ?? {}),
       Authorization: `Bearer ${token}`,
     },
+    credentials: "include",
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");

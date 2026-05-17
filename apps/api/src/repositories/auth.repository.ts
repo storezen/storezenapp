@@ -75,6 +75,13 @@ export async function revokeRefreshToken(id: string) {
     .where(eq(refreshTokensTable.id, id));
 }
 
+export async function revokeAllUserRefreshTokens(userId: string) {
+  await db
+    .update(refreshTokensTable)
+    .set({ revoked: true })
+    .where(and(eq(refreshTokensTable.userId, userId), eq(refreshTokensTable.revoked, false)));
+}
+
 export async function createPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date) {
   const [row] = await db
     .insert(passwordResetTokensTable)

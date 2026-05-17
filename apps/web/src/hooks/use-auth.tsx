@@ -10,36 +10,49 @@ type AuthCtx = {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateProfile: (data: { name?: string; email?: string }) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthCtx | null>(null);
 
+const BASE = process.env.NEXT_PUBLIC_API_URL;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // On mount: try to restore session from localStorage token OR cookie
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setLoading(false);
-      return;
+    async function init() {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const res = await apiFetch("/auth/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUser((res as { user: User }).user);
+      } catch {
+        localStorage.removeItem("token");
+      } finally {
+        setLoading(false);
+      }
     }
-    apiFetch("/auth/me", { headers: { Authorization: `Bearer ${token}` } })
-      .then((res: { user: User }) => setUser(res.user))
-      .catch(() => localStorage.removeItem("token"))
-      .finally(() => setLoading(false));
+    init();
   }, []);
 
   async function login(email: string, password: string) {
     const res = await apiFetch("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+      skipAuth: true,
     });
     const data = res as { token: string; user: User };
-    localStorage.setItem("token", data.token);
+    if (data.token) localStorage.setItem("token", data.token);
     setUser(data.user);
   }
 
@@ -47,13 +60,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await apiFetch("/auth/register", {
       method: "POST",
       body: JSON.stringify({ name, email, password }),
+      skipAuth: true,
     });
     const data = res as { token?: string; user?: User };
     if (data.token) localStorage.setItem("token", data.token);
     if (data.user) setUser(data.user);
   }
 
-  function logout() {
+  async function logout() {
+    try {
+      const token = localStorage.getItem("token");
+      if (token) {
+        await fetch(`${BASE}/auth/logout`, {
+          method: "POST",
+          credentials: "include",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        });
+      }
+    } catch {
+      // Best-effort — clear locally even if server call fails
+    }
     localStorage.removeItem("token");
     setUser(null);
   }

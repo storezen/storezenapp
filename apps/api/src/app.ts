@@ -13,6 +13,10 @@ import { initializeCourierAdapters } from "./services/courierRegistry";
 
 const app: Express = express();
 export default app;
+
+// Trust Render's proxy for correct req.secure, req.protocol, req.ip
+app.set("trust proxy", 1);
+
 const httpServer = createServer(app);
 
 // Initialize WebSocket for real-time order updates
