@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
 import type { User } from "@/types";
 
@@ -23,27 +23,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // On mount: try to restore session from localStorage token OR cookie
+  const fetchUser = useCallback(async (token: string): Promise<User | null> => {
+    try {
+      const res = await apiFetch("/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return (res as { user: User }).user;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
+    let cancelled = false;
+
     async function init() {
       const token = localStorage.getItem("token");
+
       if (!token) {
         setLoading(false);
         return;
       }
-      try {
-        const res = await apiFetch("/auth/me", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setUser((res as { user: User }).user);
-      } catch {
+
+      const u = await fetchUser(token);
+      if (cancelled) return;
+
+      if (u) {
+        setUser(u);
+      } else {
         localStorage.removeItem("token");
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     }
+
     init();
-  }, []);
+    return () => { cancelled = true; };
+  }, [fetchUser]);
 
   async function login(email: string, password: string) {
     const res = await apiFetch("/auth/login", {
@@ -53,7 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     const data = res as { token: string; user: User };
     if (data.token) localStorage.setItem("token", data.token);
-    setUser(data.user);
+    if (data.user) setUser(data.user);
   }
 
   async function register(name: string, email: string, password: string) {

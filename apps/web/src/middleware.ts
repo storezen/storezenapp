@@ -1,79 +1,75 @@
 import { NextRequest, NextResponse } from "next/server";
 
-/**
- * Storezen Multi-Tenant Middleware
- *
- * Resolves store subdomain from host header:
- *   myshop.zorvik.pk  →  store_slug = "myshop"
- *   localhost:3001     →  store_slug = "demo" (fallback)
- *
- * Sets x-store-slug header + store_slug cookie for downstream consumption.
- */
-export function middleware(request: NextRequest) {
+const ADMIN_LOGIN_URL = "/login";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api";
+
+async function verifyToken(token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const host = request.headers.get("host") ?? "";
-  const hostname = host.split(":")[0]; // strip port
+  const hostname = host.split(":")[0];
 
-  // Resolve store slug from subdomain
+  // Resolve store slug
   const slug = resolveStoreSlug(hostname);
 
-  // Clone the response so we can set headers + cookie
+  // Clone response for header + cookie
   const response = NextResponse.next();
-
-  // Set response header (readable by server components)
   response.headers.set("x-store-slug", slug);
-
-  // Set cookie (readable by client components)
   response.cookies.set("store_slug", slug, {
     path: "/",
-    maxAge: 60 * 60 * 24, // 24 hours
+    maxAge: 60 * 60 * 24,
     sameSite: "lax",
   });
+
+  // Protect admin routes
+  if (pathname.startsWith("/admin") && pathname !== ADMIN_LOGIN_URL) {
+    const token = request.cookies.get("token")?.value;
+
+    if (!token) {
+      const url = new URL(ADMIN_LOGIN_URL, request.url);
+      url.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(url);
+    }
+
+    const valid = await verifyToken(token);
+    if (!valid) {
+      const url = new URL(ADMIN_LOGIN_URL, request.url);
+      url.searchParams.set("redirect", pathname);
+      const resp = NextResponse.redirect(url);
+      resp.cookies.set("token", "", { path: "/", maxAge: 0 });
+      resp.cookies.set("refreshToken", "", { path: "/", maxAge: 0, secure: true, sameSite: "none" });
+      return resp;
+    }
+  }
 
   return response;
 }
 
-/**
- * Extract store slug from hostname.
- *
- * Priority:
- * 1. Subdomain of known domains (e.g. myshop.zorvik.pk)
- * 2. x-store-slug query param (for dev/testing)
- * 3. Fallback to "demo"
- */
 function resolveStoreSlug(hostname: string): string {
-  if (!hostname || hostname === "localhost") {
-    return "demo";
-  }
+  if (!hostname || hostname === "localhost") return "demo";
 
   const parts = hostname.split(".");
-
-  // Single domain like "zorvik.pk" or "localhost"
-  if (parts.length < 3) {
-    return "demo";
-  }
+  if (parts.length < 3) return "demo";
 
   const subdomain = parts[0];
-
-  // Skip non-store subdomains
-  if (subdomain === "www" || subdomain === "api" || subdomain === "admin") {
-    return "demo";
-  }
+  if (subdomain === "www" || subdomain === "api" || subdomain === "admin") return "demo";
 
   return subdomain;
 }
 
-// Only run on storefront routes, not API, static files, or admin
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except:
-     * - /api (API routes)
-     * - /_next (Next.js internals)
-     * - /static (static files)
-     * - /favicon.ico, /robots.txt (SEO files)
-     * - /admin (admin dashboard — authenticated separately)
-     */
-    "/((?!api|_next|static|favicon.ico|robots.txt|admin).*)",
+    "/((?!api|_next|static|favicon.ico|robots.txt|sitemap.xml).*)",
   ],
 };
