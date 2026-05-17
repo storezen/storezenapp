@@ -65,7 +65,7 @@ services:
     region: oregon
     env: node
     buildCommand: pnpm install --frozen-lockfile && pnpm --filter @storepk/web run build
-    startCommand: pnpm --filter @storepk/web start -- -p $PORT
+    startCommand: pnpm --filter @storepk/web exec next start -p $PORT
     envVars:
       - key: NODE_ENV
         value: production
