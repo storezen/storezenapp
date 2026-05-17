@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, storeUsersTable, ROLE_PERMISSIONS } from "../db";
+import { logger } from "../lib/logger";
 
 type Role = keyof typeof ROLE_PERMISSIONS;
 
@@ -72,7 +73,7 @@ export function requirePermission(permission: Permission) {
 
       return next();
     } catch (error) {
-      console.error("RBAC error:", error);
+      logger.error({ err: error }, "RBAC error");
       return res.status(500).json({ error: "INTERNAL_ERROR", message: "Permission check failed" });
     }
   };
@@ -118,9 +119,24 @@ export function requireRole(...allowedRoles: Role[]) {
 
       return next();
     } catch (error) {
-      console.error("Role check error:", error);
+      logger.error({ err: error }, "Role check error");
       return res.status(500).json({ error: "INTERNAL_ERROR", message: "Role verification failed" });
     }
+  };
+}
+
+/**
+ * Require platform admin (plan === "admin") — skips store-level RBAC.
+ */
+export function requirePlatformAdmin() {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "UNAUTHORIZED", message: "Authentication required" });
+    }
+    if (req.user.isAdmin) {
+      return next();
+    }
+    return res.status(403).json({ error: "FORBIDDEN", message: "Platform admin access required" });
   };
 }
 
@@ -132,15 +148,33 @@ export function requireOwner() {
 }
 
 /**
- * Require owner or admin
+ * Require owner or admin. For platform admins (plan === "admin"), bypasses store-level check.
  */
 export function requireAdmin() {
-  return requireRole("owner", "admin");
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "UNAUTHORIZED", message: "Authentication required" });
+    }
+    if (req.user.isAdmin) {
+      return next();
+    }
+    const handler = requireRole("owner", "admin");
+    return handler(req, res, next);
+  };
 }
 
 /**
  * Require owner, admin, or manager
  */
 export function requireManager() {
-  return requireRole("owner", "admin", "manager");
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ error: "UNAUTHORIZED", message: "Authentication required" });
+    }
+    if (req.user.isAdmin) {
+      return next();
+    }
+    const handler = requireRole("owner", "admin", "manager");
+    return handler(req, res, next);
+  };
 }

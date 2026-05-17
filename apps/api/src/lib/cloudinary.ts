@@ -40,19 +40,24 @@ export async function uploadImage(
     throw new Error("Cloudinary not configured");
   }
 
-  const result = await cloudinary.uploader.upload(filePath, {
-    folder: options?.folder ?? "storezen",
-    public_id: options?.publicId,
-    resource_type: "image",
-  });
+  try {
+    const result = await cloudinary.uploader.upload(filePath, {
+      folder: options?.folder ?? "storezen",
+      public_id: options?.publicId,
+      resource_type: "image",
+    });
 
-  return {
-    url: result.secure_url,
-    publicId: result.public_id,
-    width: result.width,
-    height: result.height,
-    format: result.format,
-  };
+    return {
+      url: result.secure_url,
+      publicId: result.public_id,
+      width: result.width,
+      height: result.height,
+      format: result.format,
+    };
+  } catch (err) {
+    logger.error({ err }, "Cloudinary upload failed");
+    throw new Error("Image upload failed");
+  }
 }
 
 export async function deleteImage(publicId: string): Promise<void> {
@@ -60,10 +65,15 @@ export async function deleteImage(publicId: string): Promise<void> {
     throw new Error("Cloudinary not configured");
   }
 
-  await cloudinary.uploader.destroy(publicId);
+  try {
+    await cloudinary.uploader.destroy(publicId);
+  } catch (err) {
+    logger.error({ err, publicId }, "Cloudinary delete failed");
+    throw new Error("Image delete failed");
+  }
 }
 
-export async function getImageUrl(publicId: string, transformations?: Record<string, string>): Promise<string> {
+export function getImageUrl(publicId: string, transformations?: Record<string, string>): string {
   if (!isConfigured()) {
     throw new Error("Cloudinary not configured");
   }

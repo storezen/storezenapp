@@ -46,6 +46,10 @@ services:
         value: https://api.postex.pk
       - key: DEFAULT_COURIER
         value: postex
+      - key: APP_URL
+        value: https://zorvik.pk
+      - key: EMAIL_FROM
+        value: Storezen <noreply@zorvik.pk>
       - key: SENTRY_DSN
         sync: false
       - key: RESEND_API_KEY

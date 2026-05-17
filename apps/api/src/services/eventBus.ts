@@ -10,6 +10,7 @@ import { db } from "../db";
 import { orderEventsTable } from "../db/schema";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { logger } from "../lib/logger";
 
 // Event types
 export type EventType =
@@ -128,7 +129,7 @@ class EventBus {
         createdAt: new Date(timestamp),
       });
     } catch (error) {
-      console.error(`[EventBus] Failed to store event: ${error}`);
+      logger.error({ err: error, orderId, eventType }, "EventBus: Failed to store event");
     }
 
     // 2. Emit to local handlers (non-blocking)
@@ -140,7 +141,7 @@ class EventBus {
       try {
         await handler(payload);
       } catch (error) {
-        console.error(`[EventBus] Handler error for ${eventType}:`, error);
+        logger.error({ err: error, eventType }, "EventBus: Handler error");
       }
     }
 
@@ -152,7 +153,7 @@ class EventBus {
         try {
           clientSend(wsPayload);
         } catch (error) {
-          console.error(`[EventBus] WebSocket send error:`, error);
+          logger.error({ err: error, storeId }, "EventBus: WebSocket send error");
         }
       }
     }
@@ -164,7 +165,7 @@ class EventBus {
         try {
           clientSend(payload);
         } catch (error) {
-          console.error(`[EventBus] Broadcast WebSocket error:`, error);
+          logger.error({ err: error }, "EventBus: Broadcast WebSocket error");
         }
       }
     }

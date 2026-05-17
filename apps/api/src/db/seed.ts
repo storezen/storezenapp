@@ -20,16 +20,21 @@ async function countStores(): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Ensures an admin user exists (by ADMIN_EMAIL). Creates only if missing. */
+/** Ensures admin user exists with correct password from env. Creates or updates. */
 export async function ensureAdminUser() {
   const email = (process.env.ADMIN_EMAIL ?? "admin@storepk.com").toLowerCase().trim();
   const password = process.env.ADMIN_PASSWORD ?? "strong-password";
   const name = "Platform Admin";
 
-  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-  if (existing) return existing;
-
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
+
+  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  if (existing) {
+    await db.update(usersTable).set({ password: hashed, plan: "admin", isActive: true }).where(eq(usersTable.id, existing.id));
+    logger.info({ email }, "Updated admin user password/plan");
+    return existing;
+  }
+
   const [created] = await db
     .insert(usersTable)
     .values({

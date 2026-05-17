@@ -8,6 +8,7 @@
 import { db } from "../db";
 import { shipmentsTable, ordersTable } from "../db/schema";
 import { eq } from "drizzle-orm";
+import { logger } from "../lib/logger";
 import { randomUUID } from "node:crypto";
 import { courierRegistry, type ShipmentData } from "./courierRegistry";
 import { emitOrderEvent } from "./eventBus";
@@ -95,7 +96,7 @@ export async function createShipment(input: CreateShipmentInput): Promise<Shippi
 
     return result;
   } catch (error) {
-    console.error("[ShippingService] Create shipment error:", error);
+    logger.error({ err: error, orderId }, "ShippingService: Create shipment error");
     return { success: false, error: String(error) };
   }
 }
@@ -108,7 +109,7 @@ export async function trackShipment(courier: string, trackingNumber: string) {
     const trackingInfo = await courierRegistry.trackShipment(courier, trackingNumber);
     return { success: true, tracking: trackingInfo };
   } catch (error) {
-    console.error("[ShippingService] Track shipment error:", error);
+    logger.error({ err: error, courier, trackingNumber }, "ShippingService: Track shipment error");
     return { success: false, error: String(error) };
   }
 }
@@ -121,7 +122,6 @@ export async function cancelShipment(orderId: string, courier: string, trackingN
     const result = await courierRegistry.cancelShipment(courier, trackingNumber);
 
     if (result.success) {
-      // Update shipment status
       await db
         .update(shipmentsTable)
         .set({ status: "cancelled", updatedAt: new Date() })
@@ -130,7 +130,7 @@ export async function cancelShipment(orderId: string, courier: string, trackingN
 
     return result;
   } catch (error) {
-    console.error("[ShippingService] Cancel shipment error:", error);
+    logger.error({ err: error, courier, trackingNumber }, "ShippingService: Cancel shipment error");
     return { success: false, error: String(error) };
   }
 }

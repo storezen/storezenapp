@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { apiLimiter, authLimiter } from "../middlewares/rateLimit.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { resolveTenant } from "../middlewares/tenant.js";
-import { requirePermission, requireAdmin } from "../middlewares/rbac.js";
+import { requirePermission, requirePlatformAdmin } from "../middlewares/rbac.js";
 
 import healthRouter from "./health.js";
 import bundlesRouter from "./bundles.routes.js";
@@ -38,6 +38,11 @@ const router: IRouter = Router();
 router.use(apiLimiter);
 
 // ============================================
+// ADMIN ROUTES — BEFORE tenant/auth (platform admin has no store)
+// ============================================
+router.use("/admin", authenticate, requirePlatformAdmin, adminRouter);
+
+// ============================================
 // PUBLIC ROUTES - No auth required
 // ============================================
 router.get("/stores/:slug", getStoreBySlugController);
@@ -69,9 +74,6 @@ router.use("/products", productsRouter);
 router.use("/collections", storeCollectionsRouter);
 router.use("/orders", ordersRouter);
 router.use("/coupons", couponsRouter);
-
-// Admin routes
-router.use("/admin", requireAdmin, adminRouter);
 
 // Other routes
 router.use(storeBundlesRouter);

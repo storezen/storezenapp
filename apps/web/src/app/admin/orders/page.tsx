@@ -50,7 +50,7 @@ export default function AdminOrdersPage() {
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const data = await authFetch("/orders?limit=500") as { orders?: Order[] };
+      const data = await authFetch("/admin/orders?limit=500") as { orders?: Order[] };
       setOrders((data.orders ?? []) as Order[]);
       if (isRefresh) toast.success("Orders refreshed");
     } catch {

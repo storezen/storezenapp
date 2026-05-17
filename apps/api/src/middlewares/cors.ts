@@ -73,8 +73,8 @@ export function corsOriginCallback(
     return;
   }
 
-  // Allow localhost in both dev and production for local testing
-  if (isLocalDevHostname(hostname)) {
+  // Allow localhost only in dev
+  if (process.env.NODE_ENV !== "production" && isLocalDevHostname(hostname)) {
     callback(null, true);
     return;
   }

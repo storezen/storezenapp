@@ -64,6 +64,14 @@ const config: Config = {
         card: "var(--shadow-card)",
         hover: "var(--shadow-hover)",
       },
+      backgroundImage: {
+        "grid-pattern":
+          "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
+        "grid-pattern-sm": "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
+      },
+      backgroundSize: {
+        "grid-pattern": "40px 40px",
+      },
       keyframes: {
         pulseSoft: {
           "0%, 100%": { transform: "scale(1)", opacity: "1" },
@@ -85,6 +93,10 @@ const config: Config = {
           "0%": { transform: "translateX(100%)" },
           "100%": { transform: "translateX(0)" },
         },
+        float: {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-12px)" },
+        },
       },
       animation: {
         pulseSoft: "pulseSoft 2s ease-in-out infinite",
@@ -92,6 +104,7 @@ const config: Config = {
         "fade-in": "fadeIn 0.2s ease-out",
         "fade-out": "fadeOut 0.2s ease-in",
         "slide-in-right": "slideInRight 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)",
+        float: "float 3s ease-in-out infinite",
       },
     },
   },

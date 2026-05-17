@@ -17,6 +17,7 @@ import { db } from "../db";
 import { storesTable, ordersTable, whatsappLogsTable } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import { logger } from "../lib/logger";
 
 // Message templates with placeholders
 interface MessageTemplate {
@@ -201,7 +202,7 @@ async function sendWhatsappMessage(
 
     return { success: true };
   } catch (error) {
-    console.error("[WhatsAppService] Send error:", error);
+    logger.error({ err: error }, "WhatsAppService: Send error");
     return { success: false, error: String(error) };
   }
 }
@@ -344,7 +345,7 @@ export function initializeWhatsAppAutomation(): void {
     }
   });
 
-  console.log("[WhatsAppAutomation] Initialized - listening for order events");
+  logger.info("[WhatsAppAutomation] Initialized - listening for order events");
 }
 
 /**

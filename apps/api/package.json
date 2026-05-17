@@ -30,7 +30,6 @@
     "@opentelemetry/sdk-trace-base": "^2.7.1",
     "@opentelemetry/sdk-trace-node": "^2.7.1",
     "@opentelemetry/semantic-conventions": "^1.41.1",
-    "@sentry/integrations": "^7.114.0",
     "@sentry/node": "^10.53.1",
     "@storepk/ai": "workspace:*",
     "@storepk/api-zod": "workspace:*",
@@ -53,7 +52,7 @@
     "pg": "^8.20.0",
     "pino": "^9",
     "pino-http": "^10",
-    "pino-pretty": "^13",
+
     "resend": "^6.12.3",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
@@ -71,6 +70,7 @@
     "@types/pg": "^8.18.0",
     "dotenv-cli": "^11.0.0",
     "drizzle-kit": "^0.31.9",
+    "pino-pretty": "^13",
     "tsx": "^4.21.0"
   }
 }

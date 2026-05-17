@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, storesTable } from "../db";
+import { logger } from "../lib/logger";
 
 export interface TenantContext {
   storeId: string;
@@ -61,7 +62,7 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
       message: "Store not found for the requested domain or identifier",
     });
   } catch (error) {
-    console.error("Tenant resolution error:", error);
+    logger.error({ err: error }, "Tenant resolution error");
     return res.status(500).json({ error: "INTERNAL_ERROR", message: "Failed to resolve tenant" });
   }
 }

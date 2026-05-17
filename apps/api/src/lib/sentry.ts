@@ -1,11 +1,11 @@
 import * as Sentry from "@sentry/node";
 import { expressIntegration } from "@sentry/node";
-
-const dsn = process.env.SENTRY_DSN;
+import { logger } from "./logger";
 
 export function initSentry() {
+  const dsn = process.env.SENTRY_DSN;
   if (!dsn) {
-    console.warn("[Sentry] SENTRY_DSN not configured — skipping initialization");
+    logger.warn("[Sentry] SENTRY_DSN not configured — skipping initialization");
     return;
   }
 
@@ -18,14 +18,14 @@ export function initSentry() {
     ],
   });
 
-  console.info("[Sentry] Initialized");
+  logger.info("[Sentry] Initialized");
 }
 
 export function setupSentryErrorHandler(app: import("express").Express) {
-  if (!dsn) return;
+  if (!process.env.SENTRY_DSN) return;
   Sentry.setupExpressErrorHandler(app);
 }
 
 export function getSentryDSN(): string | undefined {
-  return dsn;
+  return process.env.SENTRY_DSN;
 }

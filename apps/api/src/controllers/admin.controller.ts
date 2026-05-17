@@ -18,6 +18,7 @@ import {
   updateStorePlanSchema,
   updateUserPlanSchema,
 } from "../validators/admin.validator";
+import { logger } from "../lib/logger";
 
 function one(value: string | string[] | undefined) {
   if (!value) return "";
@@ -28,7 +29,8 @@ export async function getAdminStatsController(_req: Request, res: Response) {
   try {
     const stats = await getPlatformStats();
     return res.json(stats);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch admin stats");
     return res.status(500).json({ error: "Failed to fetch admin stats" });
   }
 }
@@ -44,7 +46,8 @@ export async function listStoresController(req: Request, res: Response) {
       status: query.status,
     });
     return res.json({ stores });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to list stores");
     return res.status(500).json({ error: "Failed to list stores" });
   }
 }
@@ -88,7 +91,8 @@ export async function listUsersController(req: Request, res: Response) {
       search: query.search,
     });
     return res.json({ users });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to list users");
     return res.status(500).json({ error: "Failed to list users" });
   }
 }
@@ -125,7 +129,8 @@ export async function getPlatformSettingsController(_req: Request, res: Response
   try {
     const settings = await getAdminPlatformSettings();
     return res.json(settings);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch platform settings");
     return res.status(500).json({ error: "Failed to fetch platform settings" });
   }
 }
@@ -136,7 +141,8 @@ export async function updatePlatformSettingsController(req: Request, res: Respon
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
     const settings = await updateAdminPlatformSettings(parsed.data);
     return res.json(settings);
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to update platform settings");
     return res.status(500).json({ error: "Failed to update platform settings" });
   }
 }
@@ -146,7 +152,8 @@ export async function getLowStockController(req: Request, res: Response) {
     if (!req.user?.storeId) return res.status(401).json({ error: "Unauthorized" });
     const products = await listLowStockProducts(req.user.storeId);
     return res.json({ products });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch low stock products");
     return res.status(500).json({ error: "Failed to fetch low stock products" });
   }
 }
@@ -156,7 +163,8 @@ export async function getOutOfStockController(req: Request, res: Response) {
     if (!req.user?.storeId) return res.status(401).json({ error: "Unauthorized" });
     const products = await listOutOfStockProducts(req.user.storeId);
     return res.json({ products });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch out of stock products");
     return res.status(500).json({ error: "Failed to fetch out of stock products" });
   }
 }
@@ -166,7 +174,8 @@ export async function getTopStockController(req: Request, res: Response) {
     if (!req.user?.storeId) return res.status(401).json({ error: "Unauthorized" });
     const products = await listTopProductsByStock(req.user.storeId);
     return res.json({ products });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch top stock products");
     return res.status(500).json({ error: "Failed to fetch top stock products" });
   }
 }
@@ -174,11 +183,13 @@ export async function getTopStockController(req: Request, res: Response) {
 export async function listAllProductsController(req: Request, res: Response) {
   try {
     const search = req.query.q as string | undefined;
-    const status = req.query.status as "active" | "draft" | "all" | undefined;
-    const limit = Number(req.query.limit) || 100;
+    const rawStatus = req.query.status as string | undefined;
+    const status = rawStatus === "active" || rawStatus === "draft" || rawStatus === "all" ? rawStatus : undefined;
+    const limit = Math.min(Number(req.query.limit) || 100, 1000);
     const products = await listAllProductsAdmin({ limit, search, status });
     return res.json({ products });
-  } catch {
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch products");
     return res.status(500).json({ error: "Failed to fetch products" });
   }
 }

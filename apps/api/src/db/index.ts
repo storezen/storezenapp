@@ -12,7 +12,7 @@ const local = databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0
 
 export const pool = new Pool({
   connectionString: databaseUrl,
-  ssl: local ? false : { rejectUnauthorized: false },
+  ssl: local ? false : { rejectUnauthorized: process.env.NODE_ENV === "production" },
   connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS ?? 20_000) || 20_000,
   max: Number(process.env.PG_POOL_MAX ?? 10) || 10,
 });
