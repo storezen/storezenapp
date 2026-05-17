@@ -14,17 +14,14 @@ import {
   Menu,
   X,
   Search,
-  Activity,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/account", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/account/live", label: "Live", icon: Activity },
   { href: "/account/products", label: "Products", icon: Package },
   { href: "/account/orders", label: "Orders", icon: ShoppingCart },
-  { href: "/account/customers", label: "Customers", icon: Users },
   { href: "/account/settings", label: "Settings", icon: Settings },
 ];
 
