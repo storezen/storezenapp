@@ -21,7 +21,7 @@ async function countStores(): Promise<number> {
 }
 
 /** Ensures an admin user exists (by ADMIN_EMAIL). Creates only if missing. */
-async function ensureAdminUser() {
+export async function ensureAdminUser() {
   const email = (process.env.ADMIN_EMAIL ?? "admin@storepk.com").toLowerCase().trim();
   const password = process.env.ADMIN_PASSWORD ?? "strong-password";
   const name = "Platform Admin";

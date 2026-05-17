@@ -1,9 +1,6 @@
-import { sql } from "drizzle-orm";
 import app, { httpServer } from "./app";
-import { db } from "./db/index";
 import { runMigrations } from "./db/migrate";
-import { seedDatabase } from "./db/seed";
-import { usersTable } from "./db/schema";
+import { seedDatabase, ensureAdminUser } from "./db/seed";
 import { logger } from "./lib/logger";
 import { startScheduler } from "./services/scheduler";
 
@@ -21,11 +18,6 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-async function isUsersTableEmpty(): Promise<boolean> {
-  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(usersTable);
-  return Number(row?.n ?? 0) === 0;
-}
-
 async function start() {
   try {
     await runMigrations();
@@ -34,13 +26,17 @@ async function start() {
     logger.warn({ err }, "Drizzle migrations failed - continuing anyway");
   }
 
+  // Always ensure admin user exists on every startup (idempotent)
   try {
-    if (await isUsersTableEmpty()) {
-      logger.info("Users table is empty — running database seed");
-      await seedDatabase();
-    } else {
-      logger.info("Users table is not empty — skipping seed");
-    }
+    await ensureAdminUser();
+    logger.info("Admin user verified");
+  } catch (err) {
+    logger.warn({ err }, "Admin user check failed - continuing anyway");
+  }
+
+  // Seed demo data only when store count is 0
+  try {
+    await seedDatabase();
   } catch (err) {
     logger.warn({ err }, "Seed failed - continuing anyway");
   }
