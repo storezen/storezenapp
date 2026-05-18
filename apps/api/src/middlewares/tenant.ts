@@ -42,9 +42,9 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
       }
     }
 
-    // Only allow x-store-slug header on authenticated requests
+    // Allow x-store-slug header (authenticated or not — route handlers can check auth themselves)
     const storeSlugHeader = req.headers["x-store-slug"];
-    if (storeSlugHeader && typeof storeSlugHeader === "string" && req.user) {
+    if (storeSlugHeader && typeof storeSlugHeader === "string") {
       const store = await findStoreBySlug(storeSlugHeader);
       if (store) {
         req.tenant = {
@@ -56,10 +56,8 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
       }
     }
 
-    return res.status(404).json({
-      error: "STORE_NOT_FOUND",
-      message: "Store not found for the requested domain or identifier",
-    });
+    // No tenant resolvable from request — let downstream handlers use their own lookup
+    return next();
   } catch (error) {
     logger.error({ err: error }, "Tenant resolution error");
     return res.status(500).json({ error: "INTERNAL_ERROR", message: "Failed to resolve tenant" });
