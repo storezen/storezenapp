@@ -233,7 +233,7 @@ export const importProductsBodyReplaceExistingDefault = false;
 export const ImportProductsBody = zod.object({
   csv: zod
     .string()
-    .describe("Raw CSV text (Shopify format or Zorvik format)"),
+    .describe("Raw CSV text (Shopify format or Storezen format)"),
   collectionId: zod
     .number()
     .nullish()

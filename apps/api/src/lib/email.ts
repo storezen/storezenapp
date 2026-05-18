@@ -3,8 +3,8 @@ import { logger } from "./logger";
 
 let resend: Resend | null = null;
 
-const APP_URL = process.env.APP_URL ?? "https://zorvik.pk";
-const EMAIL_FROM = process.env.EMAIL_FROM ?? "Storezen <noreply@zorvik.pk>";
+const APP_URL = process.env.APP_URL ?? "https://storezen-web.onrender.com";
+const EMAIL_FROM = process.env.EMAIL_FROM ?? "Storezen <noreply@storezen.pk>";
 
 function getResend(): Resend | null {
   const apiKey = process.env.RESEND_API_KEY;

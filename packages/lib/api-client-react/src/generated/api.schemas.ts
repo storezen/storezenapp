@@ -117,7 +117,7 @@ export interface UpdateProductInput {
 }
 
 export interface ImportProductsInput {
-  /** Raw CSV text (Shopify format or Zorvik format) */
+  /** Raw CSV text (Shopify format or Storezen format) */
   csv: string;
   /** Optionally assign all imported products to this collection */
   collectionId?: number | null;
