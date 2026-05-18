@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Copy, Package, Truck, MessageCircle, Phone, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Confetti } from "@/components/ui/confetti";
 import { WHATSAPP } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ export default function OrderConfirmationPage({ params }: { params: { id: string
 
   return (
     <div className="safe-bottom min-h-screen px-4 pt-6 pb-12 md:pt-8">
+      <Confetti />
       <div className="shop-container">
         <AnimatePresence mode="wait">
           <motion.div

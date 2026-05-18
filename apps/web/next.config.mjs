@@ -4,6 +4,8 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -13,9 +15,16 @@ const nextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com" },
       { protocol: "https", hostname: "**" },
       { protocol: "http", hostname: "**" },
     ],
+    ...(cloudName
+      ? {
+          loader: "custom",
+          loaderFile: "./src/lib/cloudinary-loader.ts",
+        }
+      : {}),
   },
   async headers() {
     return [

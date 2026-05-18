@@ -36,6 +36,7 @@ export const usersTable = pgTable("users", {
   email: varchar("email", { length: 255 }).unique().notNull(),
   password: varchar("password", { length: 255 }).notNull(),
   plan: varchar("plan", { length: 50 }).default("free"),
+  stripeCustomerId: varchar("stripe_customer_id", { length: 255 }),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
@@ -151,6 +152,7 @@ export const ordersTable = pgTable("orders", {
   customerName: varchar("customer_name", { length: 255 }).notNull(),
   customerPhone: varchar("customer_phone", { length: 50 }).notNull(),
   customerCity: varchar("customer_city", { length: 255 }).notNull(),
+  customerEmail: varchar("customer_email", { length: 255 }),
   customerAddress: text("customer_address").notNull(),
   items: jsonb("items").notNull(),
   subtotal: numeric("subtotal", { precision: 12, scale: 2 }).notNull(),
@@ -197,6 +199,50 @@ export const whatsappLogsTable = pgTable("whatsapp_logs", {
   sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow(),
 });
 
+/** In-app notifications for store dashboards (bell icon). */
+export const notificationsTable = pgTable("notifications", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => storesTable.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 50 }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  body: text("body"),
+  data: jsonb("data").$type<Record<string, unknown>>(),
+  read: boolean("read").default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Per-store notification channel preferences. */
+export const notificationPreferencesTable = pgTable("notification_preferences", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => storesTable.id, { onDelete: "cascade" }),
+  channel: varchar("channel", { length: 20 }).notNull(), // email | whatsapp | in_app
+  eventType: varchar("event_type", { length: 50 }).notNull(), // order_created | password_reset | ...
+  enabled: boolean("enabled").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+/** Queue for async notification delivery with retry. */
+export const notificationQueueTable = pgTable("notification_queue", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: uuid("store_id")
+    .references(() => storesTable.id, { onDelete: "set null" }),
+  channel: varchar("channel", { length: 20 }).notNull(), // email | whatsapp | in_app
+  type: varchar("type", { length: 50 }).notNull(),
+  recipient: varchar("recipient", { length: 255 }), // email address or phone
+  payload: jsonb("payload").$type<Record<string, unknown>>(),
+  status: varchar("status", { length: 20 }).default("pending"), // pending | processing | sent | failed
+  retryCount: integer("retry_count").default(0),
+  maxRetries: integer("max_retries").default(3),
+  lastError: text("last_error"),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).defaultNow(),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const conversationStateTable = pgTable("conversation_state", {
   id: uuid("id").primaryKey(),
   phone: varchar("phone", { length: 50 }).notNull(),
@@ -222,19 +268,64 @@ export const influencersTable = pgTable("influencers", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
+/** Individual referral events (who clicked, who ordered, reward status). */
+export const referralsTable = pgTable("referrals", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => storesTable.id),
+  influencerId: uuid("influencer_id")
+    .notNull()
+    .references(() => influencersTable.id),
+  orderId: uuid("order_id")
+    .references(() => ordersTable.id),
+  refCode: varchar("ref_code", { length: 100 }).notNull(),
+  visitorPhone: varchar("visitor_phone", { length: 50 }),
+  status: varchar("status", { length: 20 }).default("clicked"), // clicked | ordered | converted | rewarded
+  rewardType: varchar("reward_type", { length: 50 }),
+  rewardValue: numeric("reward_value", { precision: 12, scale: 2 }),
+  clickedAt: timestamp("clicked_at", { withTimezone: true }).defaultNow(),
+  convertedAt: timestamp("converted_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+/** Referral rewards issued to influencers or referred customers. */
+export const referralRewardsTable = pgTable("referral_rewards", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => storesTable.id),
+  influencerId: uuid("influencer_id")
+    .references(() => influencersTable.id),
+  referralId: uuid("referral_id")
+    .references(() => referralsTable.id),
+  orderId: uuid("order_id")
+    .references(() => ordersTable.id),
+  type: varchar("type", { length: 30 }).notNull(), // commission | discount | free_delivery
+  value: numeric("value", { precision: 12, scale: 2 }).notNull(),
+  status: varchar("status", { length: 20 }).default("pending"), // pending | issued | redeemed | expired
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).defaultNow(),
+  redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+});
+
 export const couponsTable = pgTable("coupons", {
   id: uuid("id").primaryKey(),
   storeId: uuid("store_id")
     .notNull()
     .references(() => storesTable.id),
   code: varchar("code", { length: 100 }).notNull(),
-  type: varchar("type", { length: 50 }).notNull(),
+  type: varchar("type", { length: 50 }).notNull(), // percent | fixed | free_delivery | buy_x_get_y
   value: numeric("value", { precision: 12, scale: 2 }).notNull(),
   minOrder: numeric("min_order", { precision: 12, scale: 2 }).default("0"),
   usageLimit: integer("usage_limit"),
   usedCount: integer("used_count").default(0),
   isActive: boolean("is_active").default(true),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
+  /** Rules for buy_x_get_y: { buyProductIds: string[], buyQty: number, getProductId: string, getQty: number } */
+  rules: jsonb("rules").$type<Record<string, unknown>>(),
+  /** Optional customer group restriction: all | returning | new */
+  customerGroup: varchar("customer_group", { length: 30 }).default("all"),
 });
 
 export const reviewsTable = pgTable("reviews", {
@@ -354,10 +445,13 @@ export const abandonedCartsTable = pgTable("abandoned_carts", {
     .references(() => storesTable.id),
   customerPhone: varchar("customer_phone", { length: 50 }),
   customerName: varchar("customer_name", { length: 255 }),
+  customerEmail: varchar("customer_email", { length: 255 }),
   items: jsonb("items").notNull().default(sql`'[]'::jsonb`),
   recovered: boolean("recovered").default(false),
   source: varchar("source", { length: 30 }).default("web"),
   reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+  reminderCount: integer("reminder_count").default(0),
+  lastChannel: varchar("last_channel", { length: 20 }), // whatsapp | email
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
@@ -399,6 +493,30 @@ export const platformSettingsTable = pgTable("platform_settings", {
   settings: jsonb("settings").default(sql`'{}'::jsonb`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
+
+/** Raw analytics event (append-only, TTL-cleaned) – GDPR-safe (no IP stored). */
+export const analyticsEventsTable = pgTable(
+  "analytics_events",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => storesTable.id, { onDelete: "cascade" }),
+    eventType: varchar("event_type", { length: 50 }).notNull(),
+    sessionId: varchar("session_id", { length: 100 }),
+    productId: uuid("product_id"),
+    orderId: uuid("order_id"),
+    url: varchar("url", { length: 1000 }),
+    referrer: varchar("referrer", { length: 500 }),
+    userAgent: varchar("user_agent", { length: 500 }),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("analytics_events_store_day_idx").on(t.storeId, t.createdAt),
+    index("analytics_events_type_idx").on(t.storeId, t.eventType),
+  ],
+);
 
 /** One row per store per calendar day; feeds dashboard analytics. */
 export const storeAnalyticsDailyTable = pgTable(
@@ -647,6 +765,78 @@ export const storeUsersTable = pgTable("store_users", {
   invitationToken: varchar("invitation_token", { length: 255 }),
   invitedAt: timestamp("invited_at", { withTimezone: true }),
   joinedAt: timestamp("joined_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+// ============================================
+// BILLING & SUBSCRIPTIONS
+// ============================================
+
+export const plansTable = pgTable("plans", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  stripePriceId: varchar("stripe_price_id", { length: 255 }),
+  name: varchar("name", { length: 50 }).notNull(),
+  slug: varchar("slug", { length: 50 }).unique().notNull(),
+  description: varchar("description", { length: 500 }),
+  price: integer("price").notNull().default(0), // cents (0 = free)
+  interval: varchar("interval", { length: 20 }).default("month"), // month | year
+  featured: boolean("featured").default(false),
+  sortOrder: integer("sort_order").default(0),
+  features: jsonb("features").default(sql`'[]'::jsonb`), // list of feature strings for UI
+  limits: jsonb("limits").default(sql`'{}'::jsonb`), // { products: 50, orders: 100, stores: 1, team: 0, storage_mb: 50 }
+  trialDays: integer("trial_days").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const subscriptionsTable = pgTable("subscriptions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id")
+    .notNull()
+    .references(() => plansTable.id),
+  stripeSubscriptionId: varchar("stripe_subscription_id", { length: 255 }),
+  stripeCustomerId: varchar("stripe_customer_id", { length: 255 }),
+  status: varchar("status", { length: 30 }).notNull().default("active"), // active | trialing | past_due | canceled | incomplete | incomplete_expired
+  currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  trialStart: timestamp("trial_start", { withTimezone: true }),
+  trialEnd: timestamp("trial_end", { withTimezone: true }),
+  canceledAt: timestamp("canceled_at", { withTimezone: true }),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const usageRecordsTable = pgTable("usage_records", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  metric: varchar("metric", { length: 50 }).notNull(),
+  value: integer("value").notNull().default(0),
+  periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+  periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+},
+(t) => [uniqueIndex("usage_user_metric_period_idx").on(t.userId, t.metric, t.periodStart, t.periodEnd)]);
+
+export const invoicesTable = pgTable("invoices", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  subscriptionId: uuid("subscription_id").references(() => subscriptionsTable.id),
+  stripeInvoiceId: varchar("stripe_invoice_id", { length: 255 }),
+  amount: integer("amount").notNull(), // cents
+  currency: varchar("currency", { length: 10 }).default("usd"),
+  status: varchar("status", { length: 30 }).default("pending"), // pending | paid | void | uncollectible
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  periodStart: timestamp("period_start", { withTimezone: true }),
+  periodEnd: timestamp("period_end", { withTimezone: true }),
+  invoiceUrl: varchar("invoice_url", { length: 1024 }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 

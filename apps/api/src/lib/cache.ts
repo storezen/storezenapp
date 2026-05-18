@@ -9,7 +9,7 @@ const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
 
 // Cache durations
 export const CACHE_TTL = {
-  products: 60 * 5, // 5 minutes
+  products: 60 * 30, // 30 minutes
   stores: 60 * 60, // 1 hour
   categories: 60 * 30, // 30 minutes
   settings: 60 * 15, // 15 minutes
@@ -33,9 +33,20 @@ export async function setCache(key: string, data: unknown, ttl: number): Promise
   }
 }
 
+async function scanKeys(pattern: string): Promise<string[]> {
+  const results: string[] = [];
+  let cursor = "0";
+  do {
+    const [nextCursor, keys] = await redis.scan(cursor, "MATCH", pattern, "COUNT", 500);
+    cursor = nextCursor;
+    results.push(...keys);
+  } while (cursor !== "0");
+  return results;
+}
+
 export async function invalidateCache(pattern: string): Promise<void> {
   try {
-    const keys = await redis.keys(pattern);
+    const keys = await scanKeys(pattern);
     if (keys.length > 0) {
       await redis.del(...keys);
     }

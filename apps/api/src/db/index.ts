@@ -14,7 +14,13 @@ export const pool = new Pool({
   connectionString: databaseUrl,
   ssl: local ? false : { rejectUnauthorized: process.env.NODE_ENV === "production" },
   connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS ?? 20_000) || 20_000,
-  max: Number(process.env.PG_POOL_MAX ?? 10) || 10,
+  max: Number(process.env.PG_POOL_MAX ?? 25) || 25,
+  idleTimeoutMillis: 30000,
+  maxUses: 7500,
+});
+
+pool.on("error", (err) => {
+  console.error("[DB] Unexpected pool error", err);
 });
 
 export const db = drizzle(pool, { schema });

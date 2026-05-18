@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
-import { apiLimiter, authLimiter } from "../middlewares/rateLimit.js";
+import { apiLimiter, authLimiter, orderLimiter } from "../middlewares/rateLimit.js";
+import { cacheControl, noCache } from "../middlewares/cache.js";
 import { authenticate } from "../middlewares/authenticate.js";
 import { resolveTenant } from "../middlewares/tenant.js";
 import { requirePermission, requirePlatformAdmin } from "../middlewares/rbac.js";
@@ -27,11 +28,19 @@ import bundlesStoreRouter from "./bundles-store.routes.js";
 import cmsRouter from "./cms.js";
 import storeCmsRouter from "./store-cms.routes.js";
 import visitorsRouter from "./visitors.js";
-import eventsRouter from "./events.js";
+import eventsRouter, { publicEventsRouter } from "./events.js";
+import notificationsRouter from "./notifications.js";
+import teamRouter from "./team.js";
+import developersRouter from "./developers.js";
+import reportsRouter from "./reports.js";
+import mediaRouter from "./media.js";
+import categoriesRouter from "./categories.js";
+import referralsRouter from "./referrals.js";
+import billingRouter from "./billing.js";
 
-import { getStoreBySlugController, getMyStoreController, updateMyStoreController } from "../controllers/stores.controller";
+import { getStoreBySlugController } from "../controllers/stores.controller";
 import { getPublicProductsController } from "../controllers/products.controller";
-import { placeOrderController } from "../controllers/orders.controller";
+import { placeOrderController, getCustomersAggregateController, getCustomersExportController } from "../controllers/orders.controller";
 
 const router: IRouter = Router();
 
@@ -45,34 +54,39 @@ router.use("/admin", authenticate, requirePlatformAdmin, adminRouter);
 // ============================================
 // PUBLIC ROUTES - No auth required
 // ============================================
-router.get("/stores/:slug", getStoreBySlugController);
-router.get("/products/public", getPublicProductsController);
-router.post("/orders", (req: any, res: any, next: any) => {
+router.get("/stores/:slug", cacheControl(300), getStoreBySlugController);
+router.get("/products/public", cacheControl(120), getPublicProductsController);
+router.post("/orders", noCache, orderLimiter, resolveTenant, (req: any, res: any, next: any) => {
   if (!req.tenant) return res.status(400).json({ error: "TENANT_REQUIRED" });
   placeOrderController(req, res);
 });
 
 router.use(healthRouter);
 
-// Auth routes (with rate limit)
-router.use("/auth", authLimiter, authRouter);
+// Auth routes (with rate limit, never cache)
+router.use("/auth", noCache, authLimiter, authRouter);
+
+// ── Public event tracking (no auth — called from store frontend) ──
+router.use("/events", publicEventsRouter);
 
 // ============================================
 // TENANT ROUTES - Require store context
 // ============================================
+router.use(noCache);
 router.use(resolveTenant);
 
 // All tenant routes require authentication
 router.use(authenticate);
 
-// Store management
-router.get("/stores", requirePermission("store:read"), getMyStoreController);
-router.put("/stores", requirePermission("store:update"), updateMyStoreController);
+// Store management (includes /stores/my, /stores/my/theme, /stores/my/pages, etc.)
+router.use("/stores", storesRouter);
 
 // Products, Collections, Orders, Coupons
 router.use("/products", productsRouter);
 router.use("/collections", storeCollectionsRouter);
 router.use("/orders", ordersRouter);
+router.get("/customers", requirePermission("orders:read"), getCustomersAggregateController);
+router.get("/customers/export", requirePermission("orders:read"), getCustomersExportController);
 router.use("/coupons", couponsRouter);
 
 // Other routes
@@ -93,6 +107,16 @@ router.use(inventoryStoreRouter);
 router.use(cmsRouter);
 router.use("/:storeSlug/cms", storeCmsRouter);
 router.use("/visitors", visitorsRouter);
+
+// Private events (funnel, products, live — require auth)
 router.use("/events", eventsRouter);
+router.use("/notifications", notificationsRouter);
+router.use("/team", teamRouter);
+router.use("/developers", developersRouter);
+router.use("/reports", reportsRouter);
+router.use("/media", mediaRouter);
+router.use("/categories", categoriesRouter);
+router.use("/billing", billingRouter);
+router.use(referralsRouter);
 
 export default router;

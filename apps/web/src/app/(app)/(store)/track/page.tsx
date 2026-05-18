@@ -23,15 +23,34 @@ const STATUS_STEPS = [
 ];
 
 function getStepIndex(status: string) {
-  return STATUS_STEPS.findIndex((s) => s.key === status.toLowerCase()) ?? 0;
+  const s = status.toLowerCase();
+  const stepMap: Record<string, string> = {
+    created: "placed",
+    new: "placed",
+    pending: "placed",
+    pending_confirmation: "placed",
+    confirmed: "confirmed",
+    processing: "processing",
+    packed: "processing",
+    shipped: "shipped",
+    in_transit: "shipped",
+    out_for_delivery: "shipped",
+    delivered: "delivered",
+    cancelled: "placed",
+    returned: "delivered",
+  };
+  return STATUS_STEPS.findIndex((s2) => s2.key === (stepMap[s] || "placed")) ?? 0;
 }
 
 function getOrderMeta(status: string) {
   switch (status) {
     case "delivered": return { color: "emerald", text: "Delivered" };
-    case "shipped": return { color: "blue", text: "Shipped" };
+    case "shipped":
+    case "in_transit":
+    case "out_for_delivery": return { color: "blue", text: "Shipped" };
     case "confirmed": return { color: "amber", text: "Confirmed" };
-    case "processing": return { color: "amber", text: "Processing" };
+    case "processing":
+    case "packed": return { color: "amber", text: "Processing" };
     case "cancelled": return { color: "red", text: "Cancelled" };
     default: return { color: "zinc", text: "Pending" };
   }

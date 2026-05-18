@@ -1,166 +1,159 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { authFetch } from "@/lib/api";
+import { usePathname } from "next/navigation";
 
-type EventType = "page_view" | "product_view" | "add_to_cart" | "begin_checkout" | "purchase" | "search" | "wishlist";
+type EventType = "page_view" | "product_view" | "add_to_cart" | "begin_checkout" | "purchase";
 
-const SESSION_KEY = "visitor_session";
+const SESSION_KEY = "analytics_session";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 function getOrCreateSession(): string {
   if (typeof window === "undefined") return "";
-
-  let session = localStorage.getItem(SESSION_KEY);
-  if (!session) {
-    session = "s_" + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
-    localStorage.setItem(SESSION_KEY, session);
+  let s = localStorage.getItem(SESSION_KEY);
+  if (!s) {
+    s = "s_" + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
+    localStorage.setItem(SESSION_KEY, s);
   }
-  return session;
+  return s;
 }
 
-// Event batching - send events every 3-5 seconds
-const eventQueue: Array<{ storeId: string; sessionId: string; eventType: EventType; productId?: string; orderId?: string; amount?: number }> = [];
-let flushTimeout: ReturnType<typeof setTimeout> | null = null;
+// ── Batched queue ──
+interface QueuedEvent {
+  storeId: string;
+  sessionId: string;
+  eventType: EventType;
+  productId?: string;
+  orderId?: string;
+  url?: string;
+  referrer?: string;
+  metadata?: Record<string, unknown>;
+}
 
-function flushEvents() {
-  if (eventQueue.length === 0) return;
+let queue: QueuedEvent[] = [];
+let timer: ReturnType<typeof setTimeout> | null = null;
+let storeIdCache = "";
 
-  const eventsToSend = [...eventQueue];
-  eventQueue.length = 0;
+export function setStoreId(id: string) {
+  storeIdCache = id;
+}
 
-  // Send batch to server
-  eventsToSend.forEach(event => {
-    fetch("/api/events", {
+function send() {
+  const batch = queue.splice(0, queue.length);
+  if (batch.length === 0) return;
+  const body = JSON.stringify({ events: batch });
+  // Use sendBeacon if available (works on page unload too)
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon(`${API_URL}/api/events/batch`, body);
+  } else {
+    fetch(`${API_URL}/api/events/batch`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...event, storeId: "default" }),
-    }).catch(() => {
-      // Silent fail - don't break the store
-    });
-  });
+      body,
+    }).catch(() => {});
+  }
 }
 
-function scheduleFlush() {
-  if (flushTimeout) return;
-  flushTimeout = setTimeout(() => {
-    flushTimeout = null;
-    flushEvents();
-  }, 3000); // Send every 3 seconds
+function schedule() {
+  if (timer) return;
+  timer = setTimeout(() => {
+    timer = null;
+    send();
+  }, 5000);
 }
 
-// Track a single event (with debouncing)
-const lastEventTime = new Map<string, number>();
-const DEBOUNCE_MS = 2000;
+// ── Debounce map ──
+const debounceMap = new Map<string, number>();
+const DEBOUNCE = 2000;
 
-export function trackEvent(
-  eventType: EventType,
-  options: { productId?: string; orderId?: string; amount?: number } = {}
-) {
+function enqueue(eventType: EventType, opts: { productId?: string; orderId?: string; metadata?: Record<string, unknown> } = {}) {
   if (typeof window === "undefined") return;
+  if (!storeIdCache) return;
 
-  const key = `${eventType}_${options.productId || ""}_${options.orderId || ""}`;
+  const key = `${eventType}_${opts.productId || ""}_${opts.orderId || ""}`;
   const now = Date.now();
+  const last = debounceMap.get(key) || 0;
+  if (now - last < DEBOUNCE) return;
+  debounceMap.set(key, now);
 
-  // Debounce duplicate events
-  const lastTime = lastEventTime.get(key) || 0;
-  if (now - lastTime < DEBOUNCE_MS) return;
-  lastEventTime.set(key, now);
-
-  const sessionId = getOrCreateSession();
-  eventQueue.push({
-    storeId: "default",
-    sessionId,
+  queue.push({
+    storeId: storeIdCache,
+    sessionId: getOrCreateSession(),
     eventType,
-    ...options,
+    productId: opts.productId,
+    orderId: opts.orderId,
+    url: window.location.href.slice(0, 1000),
+    referrer: document.referrer.slice(0, 500) || undefined,
+    metadata: opts.metadata,
   });
 
-  scheduleFlush();
+  schedule();
 }
 
-// Auto-track hook for page views
-export function usePageViewTracker(storeId?: string) {
-  const pathname = usePathname();
-  const lastPathRef = useRef(pathname);
+// Flush on page unload
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", send);
+}
 
+// ── Hooks ──
+
+export function usePageViewTracker() {
+  const pathname = usePathname();
+  const lastRef = useRef(pathname);
   useEffect(() => {
-    if (pathname !== lastPathRef.current) {
-      lastPathRef.current = pathname;
-      trackEvent("page_view", {});
+    if (pathname !== lastRef.current) {
+      lastRef.current = pathname;
+      enqueue("page_view");
     }
   }, [pathname]);
 }
 
-// Product view tracker
 export function useProductViewTracker(productId?: string) {
   useEffect(() => {
-    if (productId) {
-      trackEvent("product_view", { productId });
-    }
+    if (productId) enqueue("product_view", { productId });
   }, [productId]);
 }
 
-// Add to cart tracker
 export function useAddToCartTracker() {
   return useCallback((productId: string, amount?: number) => {
-    trackEvent("add_to_cart", { productId, amount });
+    enqueue("add_to_cart", { productId, metadata: { amount } });
   }, []);
 }
 
-// Checkout tracker
 export function useCheckoutTracker() {
-  return useCallback((orderId: string, amount?: number) => {
-    trackEvent("begin_checkout", { orderId, amount });
+  return useCallback((orderId?: string, amount?: number) => {
+    enqueue("begin_checkout", { orderId, metadata: { amount } });
   }, []);
 }
 
-// Purchase tracker
 export function usePurchaseTracker() {
   return useCallback((orderId: string, amount: number) => {
-    trackEvent("purchase", { orderId, amount });
+    enqueue("purchase", { orderId, metadata: { amount } });
   }, []);
 }
 
-// Search tracker
-export function useSearchTracker() {
-  return useCallback((query: string) => {
-    trackEvent("search", { productId: query });
-  }, []);
-}
-
-// Wishlist tracker
-export function useWishlistTracker() {
-  return useCallback((productId: string) => {
-    trackEvent("wishlist", { productId });
-  }, []);
-}
-
-// Combined auto-tracker for store pages
-export function useAutoEventTracker(storeId?: string) {
+/** Call once in layout to replace old auto-tracker. */
+export function useAutoEventTracker() {
   const pathname = usePathname();
-  const lastPathRef = useRef(pathname);
+  const lastRef = useRef(pathname);
 
   useEffect(() => {
-    if (pathname !== lastPathRef.current) {
-      lastPathRef.current = pathname;
-      trackEvent("page_view", {});
+    if (pathname !== lastRef.current) {
+      lastRef.current = pathname;
+      enqueue("page_view");
     }
   }, [pathname]);
 
-  // Track product views on product pages
   useEffect(() => {
     if (pathname?.startsWith("/products/")) {
-      const productSlug = pathname.split("/products/")[1];
-      if (productSlug) {
-        trackEvent("product_view", { productId: productSlug });
-      }
+      const slug = pathname.split("/products/")[1];
+      if (slug) enqueue("product_view", { productId: slug });
     }
   }, [pathname]);
 
-  // Track checkout start
   useEffect(() => {
     if (pathname === "/checkout") {
-      trackEvent("begin_checkout", {});
+      enqueue("begin_checkout");
     }
   }, [pathname]);
 }

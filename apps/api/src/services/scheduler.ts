@@ -3,7 +3,7 @@ import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { sendDailyReport } from "@storepk/whatsapp";
 import { db, ordersTable, productsTable, storesTable } from "../db";
 import { logger } from "../lib/logger";
-import { processAbandonedCartReminders } from "./abandoned-cart.service";
+import { processAbandonedCartReminders, processEscalationReminders, processExpiredCartSessions } from "./abandoned-cart.service";
 import { syncAllShipmentStatuses } from "./shipment-sync.service";
 
 type JobFn = () => Promise<void>;
@@ -84,7 +84,9 @@ export function startScheduler() {
   cron.schedule("0 21 * * *", safeJob(sendDailyReports, "sendDailyReports"));
   cron.schedule("*/30 * * * *", safeJob(syncShipmentStatuses, "syncShipmentStatuses"));
   cron.schedule("15 */2 * * *", safeJob(processAbandonedCartReminders, "processAbandonedCartReminders"));
+  cron.schedule("45 */2 * * *", safeJob(processEscalationReminders, "processEscalationReminders")); // 30min after initial
   cron.schedule("*/5 * * * *", safeJob(publishScheduledProducts, "publishScheduledProducts"));
+  cron.schedule("*/15 * * * *", safeJob(processExpiredCartSessions, "processExpiredCartSessions")); // Redis TTL scanner
 
   logger.info("Scheduler started");
 }

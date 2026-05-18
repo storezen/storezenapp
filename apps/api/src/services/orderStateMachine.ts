@@ -52,7 +52,7 @@ export const ORDER_EVENTS = {
 export type OrderEvent = typeof ORDER_EVENTS[keyof typeof ORDER_EVENTS];
 
 // Map states to events
-function getEventForTransition(from: OrderState, to: OrderState): OrderEvent | null {
+export function getEventForTransition(from: OrderState, to: OrderState): OrderEvent | null {
   if (to === ORDER_STATES.CONFIRMED && from === ORDER_STATES.CREATED) return ORDER_EVENTS.CONFIRMED;
   if (to === ORDER_STATES.SHIPPED || to === ORDER_STATES.IN_TRANSIT || to === ORDER_STATES.OUT_FOR_DELIVERY) return ORDER_EVENTS.SHIPPED;
   if (to === ORDER_STATES.DELIVERED) return ORDER_EVENTS.DELIVERED;
@@ -161,7 +161,9 @@ export function getStateLabel(state: OrderState): string {
 export function mapLegacyStatus(legacyStatus: string): OrderState {
   const mapping: Record<string, OrderState> = {
     new: ORDER_STATES.CREATED,
+    created: ORDER_STATES.CREATED,
     pending: ORDER_STATES.PENDING_CONFIRMATION,
+    pending_confirmation: ORDER_STATES.PENDING_CONFIRMATION,
     confirmed: ORDER_STATES.CONFIRMED,
     processing: ORDER_STATES.PROCESSING,
     packed: ORDER_STATES.PACKED,

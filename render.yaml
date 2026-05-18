@@ -60,6 +60,8 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: REDIS_URL
+        sync: false
 
   # ===========================
   # Web Frontend (Next.js)
@@ -88,4 +90,8 @@ services:
       - key: NEXT_PUBLIC_PHONE
         value: "+92 300 1234567"
       - key: NEXT_PUBLIC_SENTRY_DSN
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: REDIS_URL
         sync: false

@@ -110,15 +110,32 @@ export async function listPublicProducts(filter: PublicFilter) {
     return { products: slice, nextCursor };
   }
 
-  const rows = await db.select().from(productsTable).where(baseWhere).orderBy(orderBy);
-  let startIdx = 0;
+  const take = maxRows + 1;
+  let cursorWhere;
   if (filter.cursor) {
-    const idx = rows.findIndex((p) => p.id === filter.cursor);
-    startIdx = idx >= 0 ? idx + 1 : 0;
+    const sortDir = filter.sort === "price_asc" || filter.sort === "name_asc" ? "asc" : "desc";
+    if (sortDir === "desc") {
+      cursorWhere = filter.sort === "price_desc"
+        ? sql`(${productsTable.price}, ${productsTable.id}) < (select ${productsTable.price}, ${productsTable.id} from ${productsTable} where ${productsTable.id} = ${filter.cursor}::uuid)`
+        : filter.sort === "name_desc"
+          ? sql`(${productsTable.name}, ${productsTable.id}) < (select ${productsTable.name}, ${productsTable.id} from ${productsTable} where ${productsTable.id} = ${filter.cursor}::uuid)`
+          : sql`(${productsTable.createdAt}, ${productsTable.id}) < (select ${productsTable.createdAt}, ${productsTable.id} from ${productsTable} where ${productsTable.id} = ${filter.cursor}::uuid)`;
+    } else {
+      cursorWhere = filter.sort === "price_asc"
+        ? sql`(${productsTable.price}, ${productsTable.id}) > (select ${productsTable.price}, ${productsTable.id} from ${productsTable} where ${productsTable.id} = ${filter.cursor}::uuid)`
+        : sql`(${productsTable.name}, ${productsTable.id}) > (select ${productsTable.name}, ${productsTable.id} from ${productsTable} where ${productsTable.id} = ${filter.cursor}::uuid)`;
+    }
   }
-  const slice = rows.slice(startIdx, startIdx + maxRows);
-  const nextCursor = slice.length === maxRows ? slice[slice.length - 1]!.id : null;
-  return { products: slice, nextCursor };
+  const rows = await db
+    .select()
+    .from(productsTable)
+    .where(and(baseWhere, cursorWhere))
+    .orderBy(orderBy)
+    .limit(take);
+  const hasMore = rows.length === take;
+  if (hasMore) rows.pop();
+  const nextCursor = hasMore ? rows[rows.length - 1]!.id : null;
+  return { products: rows, nextCursor };
 }
 
 export async function findPublicProductBySlug(storeSlug: string, slug: string) {
@@ -200,19 +217,50 @@ export async function listStoreProductsPaginated(params: {
   cursor?: string;
 }) {
   const { cursor, limit = 20, ...rest } = params;
-  const rows = await listStoreProducts({ ...rest });
-  let startIdx = 0;
-  if (cursor) {
-    const idx = rows.findIndex((p) => p.id === cursor);
-    startIdx = idx >= 0 ? idx + 1 : 0;
-  }
-  const slice = rows.slice(startIdx, startIdx + limit);
-  const nextCursor = slice.length === limit ? slice[slice.length - 1]!.id : null;
+  const take = limit + 1;
+  const rows = await db
+    .select()
+    .from(productsTable)
+    .where(
+      and(
+        eq(productsTable.storeId, rest.storeId),
+        cursor
+          ? sql`(${productsTable.createdAt}, ${productsTable.id}) < (select ${productsTable.createdAt}, ${productsTable.id} from ${productsTable} where ${productsTable.id} = ${cursor}::uuid)`
+          : undefined,
+        rest.category ? eq(productsTable.category, rest.category) : undefined,
+        rest.status ? eq(productsTable.isActive, rest.status === "active") : undefined,
+        rest.publishStatus === "draft"
+          ? eq(productsTable.isDraft, true)
+          : rest.publishStatus === "active"
+            ? or(eq(productsTable.isDraft, false), isNull(productsTable.isDraft))
+            : undefined,
+        rest.stock === "out"
+          ? or(eq(productsTable.stock, 0), isNull(productsTable.stock))
+          : rest.stock === "in_stock"
+            ? sql`coalesce(${productsTable.stock}, 0) > 0`
+            : rest.stock === "low"
+              ? sql`coalesce(${productsTable.stock}, 0) > 0 and coalesce(${productsTable.stock}, 0) <= coalesce(${productsTable.lowStockThreshold}, 5)`
+              : undefined,
+        rest.q
+          ? or(
+              ilike(productsTable.name, `%${rest.q}%`),
+              ilike(productsTable.description, `%${rest.q}%`),
+              ilike(productsTable.category, `%${rest.q}%`),
+              ilike(productsTable.sku, `%${rest.q}%`),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(productsTable.createdAt))
+    .limit(take);
+  const hasMore = rows.length === take;
+  if (hasMore) rows.pop();
+  const nextCursor = hasMore ? rows[rows.length - 1]!.id : null;
   return {
-    products: slice,
+    products: rows,
     nextCursor,
-    total: rows.length,
-    hasMore: nextCursor != null,
+    total: hasMore ? -1 : rows.length,
+    hasMore,
   };
 }
 

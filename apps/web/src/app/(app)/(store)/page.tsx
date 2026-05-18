@@ -1,7 +1,7 @@
 "use client";
 
-import { PremiumHomePage } from "@/components/home/PremiumHomePage";
+import { HomePageView } from "@/components/home/HomePageView";
 
 export default function HomePage() {
-  return <PremiumHomePage />;
+  return <HomePageView />;
 }

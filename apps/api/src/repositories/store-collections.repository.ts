@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   db,
   productsTable,
@@ -126,7 +126,18 @@ export async function getProductIdsInCollection(
     const prods = await db
       .select()
       .from(productsTable)
-      .where(eq(productsTable.storeId, storeId));
+      .where(
+        and(
+          eq(productsTable.storeId, storeId),
+          storefrontOnly
+            ? and(
+                eq(productsTable.isActive, true),
+                or(eq(productsTable.isDraft, false), isNull(productsTable.isDraft)),
+              )
+            : undefined,
+        ),
+      )
+      .limit(1000);
     const matching = prods
       .filter((p) => {
         if (storefrontOnly && !isLiveOnStore(p)) return false;

@@ -206,9 +206,9 @@ export async function placeOrder(data: PlaceOrderInput) {
     notes: data.notes ?? null,
   });
 
-  for (const item of data.items) {
-    await reduceProductOrVariantStock(item.productId, item.quantity, item.variantId);
-  }
+  await Promise.all(data.items.map((item) =>
+    reduceProductOrVariantStock(item.productId, item.quantity, item.variantId),
+  ));
 
   try {
     await markCartsRecoveredForOrder(data.storeId, data.customerPhone);

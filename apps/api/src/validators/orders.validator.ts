@@ -2,8 +2,13 @@ import { z } from "zod";
 
 export const orderStatusValues = [
   "new",
+  "created",
+  "pending_confirmation",
   "confirmed",
+  "processing",
+  "packed",
   "shipped",
+  "in_transit",
   "out_for_delivery",
   "delivered",
   "cancelled",
@@ -14,6 +19,7 @@ export const placeOrderSchema = z.object({
   storeId: z.string().uuid(),
   customerName: z.string().min(2).max(255),
   customerPhone: z.string().min(7).max(50),
+  customerEmail: z.string().email().optional().or(z.literal("")),
   customerCity: z.string().min(2).max(255),
   customerAddress: z.string().min(5),
   items: z

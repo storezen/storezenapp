@@ -8,10 +8,17 @@ import { MobileNav } from "@/components/MobileNav";
 import { CartDrawer } from "@/components/CartDrawer";
 import { StorePixels } from "@/components/StorePixels";
 import { VisitorTracker } from "@/components/VisitorTracker";
-import { useAutoEventTracker } from "@/hooks/use-event-tracker";
+import { useAutoEventTracker, setStoreId } from "@/hooks/use-event-tracker";
+import { usePublicStore } from "@/contexts/PublicStoreContext";
 
 function AutoTracker() {
   useAutoEventTracker();
+  return null;
+}
+
+function AnalyticsStoreIdInjector() {
+  const { store } = usePublicStore();
+  if (store?.id) setStoreId(store.id);
   return null;
 }
 
@@ -23,6 +30,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       <StorePixels />
       <VisitorTracker />
       <AutoTracker />
+      <AnalyticsStoreIdInjector />
       <Navbar />
       <main className="shop-container min-h-[75vh] pb-8">{children}</main>
       <Footer />

@@ -3,9 +3,12 @@ import { Clock, Package, Truck, CheckCircle, XCircle, RotateCcw } from "lucide-r
 export type OrderStatus =
   | "new"
   | "pending"
+  | "pending_confirmation"
   | "confirmed"
   | "processing"
+  | "packed"
   | "shipped"
+  | "in_transit"
   | "out_for_delivery"
   | "delivered"
   | "cancelled"
@@ -34,6 +37,13 @@ export const ORDER_STATUS_CONFIG: Record<OrderStatus, OrderStatusConfig> = {
     icon: Clock,
     step: 1,
   },
+  pending_confirmation: {
+    label: "Pending",
+    color: "text-amber-700",
+    bg: "bg-amber-50",
+    icon: Clock,
+    step: 1,
+  },
   confirmed: {
     label: "Confirmed",
     color: "text-blue-700",
@@ -48,26 +58,40 @@ export const ORDER_STATUS_CONFIG: Record<OrderStatus, OrderStatusConfig> = {
     icon: Package,
     step: 3,
   },
+  packed: {
+    label: "Packed",
+    color: "text-blue-700",
+    bg: "bg-blue-50",
+    icon: Package,
+    step: 4,
+  },
   shipped: {
     label: "Shipped",
     color: "text-violet-700",
     bg: "bg-violet-50",
     icon: Truck,
-    step: 4,
+    step: 5,
+  },
+  in_transit: {
+    label: "In Transit",
+    color: "text-violet-700",
+    bg: "bg-violet-50",
+    icon: Truck,
+    step: 6,
   },
   out_for_delivery: {
     label: "Out for Delivery",
     color: "text-purple-700",
     bg: "bg-purple-50",
     icon: Truck,
-    step: 5,
+    step: 7,
   },
   delivered: {
     label: "Delivered",
     color: "text-emerald-700",
     bg: "bg-emerald-50",
     icon: CheckCircle,
-    step: 6,
+    step: 8,
   },
   cancelled: {
     label: "Cancelled",

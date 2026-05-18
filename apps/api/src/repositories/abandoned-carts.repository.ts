@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { abandonedCartsTable, db } from "../db";
 
 export async function insertAbandonedCart(data: typeof abandonedCartsTable.$inferInsert) {
@@ -24,10 +24,37 @@ export async function listDueForReminder(params: { olderThanMinutes: number; lim
     .limit(params.limit);
 }
 
-export async function markReminderSent(id: string) {
+/** Find carts that need escalation (reminder already sent but not recovered). */
+export async function listDueForEscalation(params: { olderThanMinutes: number; maxReminders: number; limit: number }) {
+  const cutoff = new Date(Date.now() - params.olderThanMinutes * 60_000);
+  return db
+    .select()
+    .from(abandonedCartsTable)
+    .where(
+      and(
+        eq(abandonedCartsTable.recovered, false),
+        isNotNull(abandonedCartsTable.reminderSentAt),
+        lt(abandonedCartsTable.reminderSentAt, cutoff),
+        lt(abandonedCartsTable.reminderCount, params.maxReminders),
+        sql`coalesce(jsonb_array_length(${abandonedCartsTable.items}::jsonb), 0) > 0`,
+        or(
+          isNotNull(abandonedCartsTable.customerPhone),
+          isNotNull(abandonedCartsTable.customerEmail),
+        ),
+      ),
+    )
+    .orderBy(desc(abandonedCartsTable.createdAt))
+    .limit(params.limit);
+}
+
+export async function markReminderSent(id: string, channel: string) {
   const [row] = await db
     .update(abandonedCartsTable)
-    .set({ reminderSentAt: new Date() })
+    .set({
+      reminderSentAt: new Date(),
+      reminderCount: sql`${abandonedCartsTable.reminderCount} + 1`,
+      lastChannel: channel,
+    })
     .where(eq(abandonedCartsTable.id, id))
     .returning();
   return row ?? null;

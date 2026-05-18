@@ -8,8 +8,13 @@ import { logger } from "./lib/logger";
 import { initSentry, setupSentryErrorHandler } from "./lib/sentry";
 import { initCloudinary } from "./lib/cloudinary";
 import { corsMiddleware } from "./middlewares/cors";
+import { securityHeaders, doubleCsrfProtection as csrfProtection, requestSizeLimiter } from "./middlewares/security";
 import { initializeWhatsAppAutomation, initializeWebSocket } from "./services/orders";
 import { initializeCourierAdapters } from "./services/courierRegistry";
+import stripeWebhookRouter from "./routes/stripe-webhook";
+import { initializeWebhookDispatcher } from "./services/webhookDispatcher";
+import { initializeNotificationService } from "./services/notification.service";
+import { processQueue, retryFailedNotifications } from "./services/notification.service";
 
 const app: Express = express();
 export default app;
@@ -17,15 +22,39 @@ export default app;
 // Trust Render's proxy for correct req.secure, req.protocol, req.ip
 app.set("trust proxy", 1);
 
+// Prevent process crashes from unhandled rejections
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled Promise rejection");
+});
+process.on("uncaughtException", (error) => {
+  logger.error({ err: error }, "Uncaught exception — crashing");
+  console.error("[FATAL]", error);
+  process.exit(1);
+});
+
 const httpServer = createServer(app);
 
 // Initialize WebSocket for real-time order updates
 export const io = new Server(httpServer, {
   cors: {
-    origin: "*",
+    origin: process.env.FRONTEND_ORIGINS?.split(",").map(s => s.trim()).filter(Boolean) ?? [],
     methods: ["GET", "POST"],
+    credentials: true,
   },
   path: "/socket.io",
+});
+
+// WebSocket authentication middleware
+import { verifyToken } from "./services/auth.service";
+io.use((socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token ?? socket.handshake.query?.token;
+    if (token && typeof token === "string") {
+      const payload = verifyToken(token);
+      (socket as any).user = payload;
+    }
+  } catch {}
+  next();
 });
 
 // Initialize modules on startup
@@ -54,10 +83,26 @@ async function initializeModules() {
     }
 
     // Initialize real-time WebSocket sync
-    initializeWebSocket(httpServer);
+    initializeWebSocket();
     if (process.env.NODE_ENV !== "production") {
       logger.info("[App] WebSocket server initialized");
     }
+
+    // Initialize outgoing webhook dispatcher
+    initializeWebhookDispatcher();
+
+    // Initialize notification service (EventBus listener)
+    initializeNotificationService();
+
+    // Process notification queue every 10s
+    setInterval(() => {
+      processQueue().catch((err) => logger.error({ err }, "Notification queue processing failed"));
+    }, 10000);
+
+    // Retry failed notifications every 5min
+    setInterval(() => {
+      retryFailedNotifications(20).catch((err) => logger.error({ err }, "Failed notification retry failed"));
+    }, 300000);
   } catch (error) {
     logger.error({ err: error }, "[App] Module initialization error");
   }
@@ -66,22 +111,31 @@ async function initializeModules() {
 // Run initialization
 initializeModules();
 
-// Socket.io connection handling with order event support
 io.on("connection", (socket) => {
   if (process.env.NODE_ENV !== "production") {
     logger.info({ socketId: socket.id }, "[Socket] Client connected");
   }
 
-  // Join store room for order broadcasts
+  const socketUser = (socket as any).user;
+
+  // Join store room for order broadcasts (only if user owns/accesses this store)
   socket.on("join_store", (storeId: string) => {
-    socket.join(`store_${storeId}`);
+    if (!socketUser) {
+      // Unauthenticated users can only join public rooms
+      return;
+    }
+    // Verify user has access to this store
+    if (socketUser.storeId === storeId || socketUser.plan === "admin") {
+      socket.join(`store_${storeId}`);
+    }
     if (process.env.NODE_ENV !== "production") {
-      logger.info({ socketId: socket.id, storeId }, "[Socket] Joined store room");
+      logger.info({ socketId: socket.id, storeId, userId: socketUser?.userId }, "[Socket] Joined store room");
     }
   });
 
-  // Subscribe to specific order for tracking
+  // Subscribe to specific order for tracking (auth required)
   socket.on("subscribe_order", (orderId: string) => {
+    if (!socketUser) return;
     socket.join(`order_${orderId}`);
     if (process.env.NODE_ENV !== "production") {
       logger.info({ socketId: socket.id, orderId }, "[Socket] Subscribed to order");
@@ -92,7 +146,7 @@ io.on("connection", (socket) => {
     socket.leave(`order_${orderId}`);
   });
 
-  // Heartbeat for session tracking
+  // Heartbeat for session tracking (no auth required — public analytics)
   socket.on("heartbeat", (data: { storeId: string; sessionId: string }) => {
     socket.join(`session_${data.sessionId}`);
   });
@@ -123,10 +177,22 @@ app.use(
     },
   }),
 );
+app.use(securityHeaders);
 app.use(corsMiddleware);
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Stripe webhook needs raw body — mount before express.json
+app.use("/api", stripeWebhookRouter);
+app.use(requestSizeLimiter());
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
+
+// CSRF protection on state-changing API routes (skip for auth endpoints)
+app.use("/api", (req, res, next) => {
+  if (req.path.startsWith("/auth/") || req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+    return next();
+  }
+  csrfProtection(req, res, next);
+});
 
 app.get('/', (req, res) => {
   const frontendUrl = process.env.FRONTEND_ORIGINS?.split(',')[0]?.trim() || 'http://localhost:3001';

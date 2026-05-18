@@ -2,6 +2,7 @@ import { type NextFunction, type Request, type Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, storesTable } from "../db";
 import { logger } from "../lib/logger";
+import { getCached, setCache, CACHE_TTL } from "../lib/cache";
 
 export interface TenantContext {
   storeId: string;
@@ -19,13 +20,12 @@ declare global {
 
 /**
  * Tenant Resolution Middleware
- * Resolves store from (in priority order):
- * 1. Subdomain (storeSlug.storezen.com)
- * 2. x-store-id header (fallback)
+ * Resolves store from:
+ * 1. Subdomain (storeSlug.storezen.com) [primary]
+ * 2. x-store-slug header [authenticated API fallback]
  */
 export async function resolveTenant(req: Request, res: Response, next: NextFunction) {
   try {
-    // Priority 1: Subdomain
     const host = req.headers.host;
     if (host) {
       const subdomain = extractSubdomain(host);
@@ -42,10 +42,10 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
       }
     }
 
-    // Priority 2: x-store-id header (fallback)
-    const storeIdHeader = req.headers["x-store-id"];
-    if (storeIdHeader && typeof storeIdHeader === "string") {
-      const store = await findStoreById(storeIdHeader);
+    // Only allow x-store-slug header on authenticated requests
+    const storeSlugHeader = req.headers["x-store-slug"];
+    if (storeSlugHeader && typeof storeSlugHeader === "string" && req.user) {
+      const store = await findStoreBySlug(storeSlugHeader);
       if (store) {
         req.tenant = {
           storeId: store.id,
@@ -56,7 +56,6 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
       }
     }
 
-    // No tenant found
     return res.status(404).json({
       error: "STORE_NOT_FOUND",
       message: "Store not found for the requested domain or identifier",
@@ -90,11 +89,17 @@ function extractSubdomain(host: string): string | null {
 }
 
 async function findStoreBySlug(slug: string) {
+  const cacheKey = `store:slug:${slug}`;
+  const cached = await getCached<{ id: string; slug: string }>(cacheKey);
+  if (cached) return cached;
   const [store] = await db
-    .select()
+    .select({ id: storesTable.id, slug: storesTable.slug })
     .from(storesTable)
     .where(and(eq(storesTable.slug, slug), eq(storesTable.isActive, true)))
     .limit(1);
+  if (store) {
+    await setCache(cacheKey, { id: store.id, slug: store.slug }, CACHE_TTL.stores);
+  }
   return store || null;
 }
 

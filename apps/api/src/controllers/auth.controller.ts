@@ -11,16 +11,9 @@ import {
   resetPassword,
   updateProfile,
 } from "../services/auth.service";
-import {
-  changePasswordSchema,
-  forgotPasswordSchema,
-  loginSchema,
-  refreshSchema,
-  registerSchema,
-  resetPasswordSchema,
-  updateProfileSchema,
-} from "../validators/auth.validator";
-import { tokenCookie, refreshCookie, clearAuthCookies } from "../lib/cookies";
+import { recordFailedAttempt, clearAttempts, isBlocked } from "../services/brute-force.service";
+import { blacklistToken } from "../services/jwt-blacklist.service";
+import { tokenCookie, refreshCookie, clearAuthCookies, REFRESH_COOKIE } from "../lib/cookies";
 import { logger } from "../lib/logger";
 
 function setAuthCookies(res: Response, result: { token: string; refreshToken: string }) {
@@ -32,10 +25,7 @@ function setAuthCookies(res: Response, result: { token: string; refreshToken: st
 
 export async function registerController(req: Request, res: Response) {
   try {
-    const parsed = registerSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const { name, email, password } = parsed.data;
-
+    const { name, email, password } = req.body;
     const result = await register(name, email.toLowerCase(), password);
     setAuthCookies(res, result);
     return res.status(201).json(result);
@@ -48,27 +38,48 @@ export async function registerController(req: Request, res: Response) {
 
 export async function loginController(req: Request, res: Response) {
   try {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const { email, password } = parsed.data;
+    const { email, password } = req.body;
+    const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+    const bfKey = `login:${email.toLowerCase()}:${ip}`;
+
+    // Check brute force block
+    const blocked = await isBlocked(bfKey);
+    if (blocked) {
+      logger.warn({ email, ip }, "Blocked login attempt (brute force)");
+      return res.status(429).json({ error: "Too many attempts. Try again later." });
+    }
 
     const result = await login(email.toLowerCase(), password);
+    await clearAttempts(bfKey);
     setAuthCookies(res, result);
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Login failed";
-    if (msg === "Invalid email or password") return res.status(401).json({ error: msg });
+    if (msg === "Invalid email or password") {
+      const email = req.body.email?.toLowerCase() ?? "unknown";
+      const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+      const bfKey = `login:${email}:${ip}`;
+      recordFailedAttempt(bfKey).catch(() => {});
+      return res.status(401).json({ error: msg });
+    }
     return res.status(500).json({ error: msg });
   }
 }
 
 export async function adminLoginController(req: Request, res: Response) {
   try {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const { email, password } = parsed.data;
+    const { email, password } = req.body;
+    const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+    const bfKey = `admin-login:${email.toLowerCase()}:${ip}`;
+
+    const blocked = await isBlocked(bfKey);
+    if (blocked) {
+      logger.warn({ email, ip }, "Blocked admin login attempt (brute force)");
+      return res.status(429).json({ error: "Too many attempts. Try again later." });
+    }
 
     const result = await login(email.toLowerCase(), password);
+    await clearAttempts(bfKey);
     if (result.user.plan !== "admin") {
       return res.status(403).json({ error: "Admin access required" });
     }
@@ -76,13 +87,22 @@ export async function adminLoginController(req: Request, res: Response) {
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Admin login failed";
-    if (msg === "Invalid email or password") return res.status(401).json({ error: msg });
+    if (msg === "Invalid email or password") {
+      const email = req.body.email?.toLowerCase() ?? "unknown";
+      const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+      recordFailedAttempt(`admin-login:${email}:${ip}`).catch(() => {});
+      return res.status(401).json({ error: msg });
+    }
     return res.status(500).json({ error: msg });
   }
 }
 
 export async function logoutController(req: Request, res: Response) {
   try {
+    // Blacklist the current JWT so it can't be used again
+    if (req.tokenJti) {
+      await blacklistToken(req.tokenJti).catch(() => {});
+    }
     if (req.user?.id) {
       await revokeAllUserRefreshTokens(req.user.id).catch(() => {});
     }
@@ -110,15 +130,12 @@ export async function meController(req: Request, res: Response) {
 export async function refreshController(req: Request, res: Response) {
   try {
     let refreshToken = req.body.refreshToken;
-
     if (!refreshToken) {
-      refreshToken = req.cookies?.refreshToken;
+      refreshToken = req.cookies?.[REFRESH_COOKIE];
     }
-
     if (!refreshToken || refreshToken.length < 16) {
       return res.status(401).json({ error: "Invalid refresh token" });
     }
-
     const result = await refreshAccessToken(refreshToken);
     setAuthCookies(res, result);
     return res.json(result);
@@ -130,21 +147,29 @@ export async function refreshController(req: Request, res: Response) {
 }
 
 export async function forgotPasswordController(req: Request, res: Response) {
+  const { email } = req.body;
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+  const bfKey = `forgot-pw:${email.toLowerCase()}:${ip}`;
+
   try {
-    const parsed = forgotPasswordSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const result = await requestPasswordReset(parsed.data.email.toLowerCase());
+
+    const blocked = await isBlocked(bfKey);
+    if (blocked) {
+      return res.status(429).json({ error: "Too many requests. Try again later." });
+    }
+
+    const result = await requestPasswordReset(email.toLowerCase());
     return res.json(result);
   } catch {
+    recordFailedAttempt(bfKey).catch(() => {});
     return res.status(500).json({ error: "Failed to start password reset" });
   }
 }
 
 export async function resetPasswordController(req: Request, res: Response) {
   try {
-    const parsed = resetPasswordSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const result = await resetPassword(parsed.data.token, parsed.data.newPassword);
+    const { token, newPassword } = req.body;
+    const result = await resetPassword(token, newPassword);
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to reset password";
@@ -156,12 +181,9 @@ export async function resetPasswordController(req: Request, res: Response) {
 export async function updateProfileController(req: Request, res: Response) {
   try {
     if (!req.user?.id) return res.status(401).json({ error: "Unauthorized" });
-    const parsed = updateProfileSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-
     const result = await updateProfile(req.user.id, {
-      name: parsed.data.name,
-      email: parsed.data.email?.toLowerCase(),
+      name: req.body.name,
+      email: req.body.email?.toLowerCase(),
     });
     return res.json({ user: result });
   } catch (error) {
@@ -174,10 +196,7 @@ export async function updateProfileController(req: Request, res: Response) {
 export async function changePasswordController(req: Request, res: Response) {
   try {
     if (!req.user?.id) return res.status(401).json({ error: "Unauthorized" });
-    const parsed = changePasswordSchema.safeParse(req.body);
-    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-
-    const result = await changePassword(req.user.id, parsed.data.currentPassword, parsed.data.newPassword);
+    const result = await changePassword(req.user.id, req.body.currentPassword, req.body.newPassword);
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to change password";

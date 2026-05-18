@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { verifyToken } from "../services/auth.service";
+import { isTokenBlacklisted } from "../services/jwt-blacklist.service";
 import { TOKEN_COOKIE } from "../lib/cookies";
 
 export interface AuthUser {
@@ -15,16 +16,17 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      tokenJti?: string;
     }
   }
 }
 
-export function authenticate(req: Request, res: Response, next: NextFunction) {
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
   let token: string | undefined;
 
-  const header = req.headers.authorization;
-  if (header?.startsWith("Bearer ")) {
-    token = header.slice("Bearer ".length);
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith("Bearer ")) {
+    token = authHeader.slice("Bearer ".length);
   }
 
   if (!token) {
@@ -37,6 +39,16 @@ export function authenticate(req: Request, res: Response, next: NextFunction) {
 
   try {
     const payload = verifyToken(token);
+
+    // Check if token has been revoked (blacklisted)
+    if (payload.jti) {
+      const blacklisted = await isTokenBlacklisted(payload.jti);
+      if (blacklisted) {
+        return res.status(401).json({ error: "UNAUTHORIZED", message: "Token has been revoked" });
+      }
+      req.tokenJti = payload.jti;
+    }
+
     req.user = {
       id: payload.userId,
       email: payload.email,

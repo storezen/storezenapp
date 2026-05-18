@@ -4,6 +4,7 @@ export interface User {
   email: string;
   plan?: string;
   storeId?: string | null;
+  storeSlug?: string | null;
   isAdmin?: boolean;
 }
 

@@ -16,10 +16,12 @@ import {
   canTransition,
   mapLegacyStatus,
   getStateLabel,
+  getEventForTransition,
   type OrderState,
   type OrderEvent,
 } from "./orderStateMachine";
 import { emitOrderEvent, eventBus } from "./eventBus";
+import { trackReferralOrder, convertReferral } from "./referral.service";
 import { trackEvent } from "./eventService";
 import {
   createOrder,
@@ -48,6 +50,7 @@ export type PlaceOrderInput = {
   storeId: string;
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
   customerCity: string;
   customerAddress: string;
   items: OrderItemInput[];
@@ -120,10 +123,22 @@ export async function placeOrder(data: PlaceOrderInput) {
     if (coupon) {
       const minOrder = Number(coupon.minOrder ?? 0);
       if (subtotal >= minOrder) {
-        if (coupon.type === "percentage") {
+        if (coupon.type === "percent") {
           discount = (subtotal * Number(coupon.value)) / 100;
         } else if (coupon.type === "fixed") {
           discount = Number(coupon.value);
+        } else if (coupon.type === "free_delivery") {
+          discount = 0; // handled in delivery fee
+        } else if (coupon.type === "buy_x_get_y" && coupon.rules) {
+          const rules = coupon.rules as { buyProductIds?: string[]; buyQty?: number; getProductId?: string; getQty?: number };
+          // Find matching product in cart
+          for (const item of lineItems) {
+            if (rules.buyProductIds?.includes(item.productId) && item.quantity >= (rules.buyQty ?? 1)) {
+              const freeQty = Math.floor(item.quantity / (rules.buyQty ?? 1)) * (rules.getQty ?? 1);
+              discount = item.unitPrice * freeQty;
+              break;
+            }
+          }
         }
         discount = Math.max(0, Math.min(discount, subtotal));
         await incrementCouponUsedCount(coupon.id);
@@ -163,6 +178,7 @@ export async function placeOrder(data: PlaceOrderInput) {
     customerName: data.customerName,
     customerPhone: data.customerPhone,
     customerCity: data.customerCity,
+    customerEmail: data.customerEmail ?? null,
     customerAddress: data.customerAddress,
     items: lineItems,
     subtotal: String(subtotal),
@@ -177,10 +193,10 @@ export async function placeOrder(data: PlaceOrderInput) {
     notes: data.notes ?? null,
   });
 
-  // Reduce stock
-  for (const item of data.items) {
-    await reduceProductOrVariantStock(item.productId, item.quantity, item.variantId);
-  }
+  // Reduce stock (parallelized across pool)
+  await Promise.all(data.items.map((item) =>
+    reduceProductOrVariantStock(item.productId, item.quantity, item.variantId),
+  ));
 
   // Mark abandoned carts as recovered
   try {
@@ -210,6 +226,11 @@ export async function placeOrder(data: PlaceOrderInput) {
       paymentMethod: data.paymentMethod ?? "cod",
     }
   );
+
+  // Track referral order (non-blocking)
+  if (influencerRefCode) {
+    trackReferralOrder(influencerRefCode, data.storeId, order.id).catch(() => {});
+  }
 
   // Track purchase event for analytics (non-blocking)
   try {
@@ -253,8 +274,8 @@ export async function updateStatus(
 
   const prevStatus = order.orderStatus ?? "new";
 
-  // Update status in database
-  const updated = await updateOrderStatus(orderId, newStatus);
+  // Update status in database using the normalized state machine value
+  const updated = await updateOrderStatus(orderId, targetState);
   if (!updated) throw new Error("NotFound");
 
   // Record status history
@@ -266,11 +287,12 @@ export async function updateStatus(
     nextStatus: newStatus,
   });
 
-  // Emit status update event
+  // Emit status update event with correct event type from state machine
+  const eventType = getEventForTransition(currentState, targetState) ?? "order_status_updated";
   emitOrderEvent(
     orderId,
     storeId,
-    "order_status_updated",
+    eventType,
     prevStatus,
     newStatus,
     { updatedBy: "admin" }
@@ -306,6 +328,9 @@ export async function updateStatus(
           totalCommission: String(Number(influencer.totalCommission ?? 0) + commission),
         })
         .where(eq(influencersTable.id, influencer.id));
+
+      // Log conversion in referral tracking
+      convertReferral(orderId, Number(updated.total ?? 0)).catch(() => {});
     }
   }
 

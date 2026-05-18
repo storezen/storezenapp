@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, setTokens, clearTokens, getToken } from "@/lib/api";
 import type { User } from "@/types";
 
 type AuthCtx = {
@@ -17,48 +17,35 @@ type AuthCtx = {
 
 const AuthContext = createContext<AuthCtx | null>(null);
 
-const BASE = process.env.NEXT_PUBLIC_API_URL;
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchUser = useCallback(async (token: string): Promise<User | null> => {
+  const fetchUser = useCallback(async () => {
+    const token = getToken();
+    if (!token) { setLoading(false); return null; }
     try {
-      const res = await apiFetch("/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      return (res as { user: User }).user;
+      const res = await apiFetch("/auth/me");
+      const u = (res as { user: User }).user;
+      if (u) setUser(u);
+      return u ?? null;
     } catch {
+      clearTokens();
+      setUser(null);
       return null;
+    } finally {
+      setLoading(false);
     }
   }, []);
 
+  // Listen for forced logout (session expiry from api.ts)
   useEffect(() => {
-    let cancelled = false;
+    const handler = () => { clearTokens(); setUser(null); setLoading(false); };
+    window.addEventListener("auth:logout", handler);
+    return () => window.removeEventListener("auth:logout", handler);
+  }, []);
 
-    async function init() {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
-      const u = await fetchUser(token);
-      if (cancelled) return;
-
-      if (u) {
-        setUser(u);
-      } else {
-        localStorage.removeItem("token");
-      }
-      setLoading(false);
-    }
-
-    init();
-    return () => { cancelled = true; };
-  }, [fetchUser]);
+  useEffect(() => { fetchUser(); }, [fetchUser]);
 
   async function login(email: string, password: string) {
     const res = await apiFetch("/auth/login", {
@@ -66,8 +53,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ email, password }),
       skipAuth: true,
     });
-    const data = res as { token: string; user: User };
-    if (data.token) localStorage.setItem("token", data.token);
+    const data = res as { token: string; refreshToken: string; user: User };
+    if (data.token && data.refreshToken) setTokens(data.token, data.refreshToken);
     if (data.user) setUser(data.user);
   }
 
@@ -77,34 +64,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ name, email, password }),
       skipAuth: true,
     });
-    const data = res as { token?: string; user?: User };
-    if (data.token) localStorage.setItem("token", data.token);
+    const data = res as { token: string; refreshToken: string; user: User };
+    if (data.token && data.refreshToken) setTokens(data.token, data.refreshToken);
     if (data.user) setUser(data.user);
   }
 
   async function logout() {
     try {
-      const token = localStorage.getItem("token");
+      const token = getToken();
       if (token) {
-        await fetch(`${BASE}/auth/logout`, {
+        await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/logout`, {
           method: "POST",
-          credentials: "include",
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         });
       }
-    } catch {
-      // Best-effort — clear locally even if server call fails
-    }
-    localStorage.removeItem("token");
+    } catch { }
+    clearTokens();
     setUser(null);
   }
 
   async function updateProfile(profileData: { name?: string; email?: string }) {
-    const token = localStorage.getItem("token");
-    if (!token) throw new Error("Not authenticated");
     const res = await apiFetch("/auth/profile", {
       method: "PUT",
-      headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(profileData),
     });
     const apiData = res as { user: User };
@@ -112,11 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function changePassword(currentPassword: string, newPassword: string) {
-    const token = localStorage.getItem("token");
-    if (!token) throw new Error("Not authenticated");
     await apiFetch("/auth/password/change", {
       method: "PUT",
-      headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ currentPassword, newPassword }),
     });
   }

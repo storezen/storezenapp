@@ -21,8 +21,13 @@ type StatusFilter = "all" | "pending" | "confirmed" | "shipped" | "delivered" | 
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   new: { label: "New", color: "text-amber-700", bg: "bg-amber-50" },
   pending: { label: "Pending", color: "text-amber-700", bg: "bg-amber-50" },
+  pending_confirmation: { label: "Pending", color: "text-amber-700", bg: "bg-amber-50" },
   confirmed: { label: "Confirmed", color: "text-emerald-700", bg: "bg-emerald-50" },
+  processing: { label: "Processing", color: "text-emerald-700", bg: "bg-emerald-50" },
+  packed: { label: "Packed", color: "text-emerald-700", bg: "bg-emerald-50" },
   shipped: { label: "Shipped", color: "text-violet-700", bg: "bg-violet-50" },
+  in_transit: { label: "In Transit", color: "text-violet-700", bg: "bg-violet-50" },
+  out_for_delivery: { label: "Out for Delivery", color: "text-violet-700", bg: "bg-violet-50" },
   delivered: { label: "Delivered", color: "text-emerald-700", bg: "bg-emerald-50" },
   cancelled: { label: "Cancelled", color: "text-red-700", bg: "bg-red-50" },
 };
@@ -83,7 +88,7 @@ export default function OrdersPage() {
         o.customer_phone?.includes(search);
       const status = o.order_status ?? "pending";
       const matchesFilter = filter === "all" ||
-        (filter === "pending" && ["new", "pending"].includes(status)) ||
+        (filter === "pending" && ["new", "pending", "pending_confirmation"].includes(status)) ||
         status === filter;
       return matchesSearch && matchesFilter;
     });
@@ -117,9 +122,9 @@ export default function OrdersPage() {
           const count = f.id === "all"
             ? orders.length
             : f.id === "pending"
-              ? (statusCounts.new || 0) + (statusCounts.pending || 0)
+              ? (statusCounts.new || 0) + (statusCounts.pending || 0) + (statusCounts.pending_confirmation || 0)
               : f.id === "shipped"
-                ? (statusCounts.shipped || 0)
+                ? (statusCounts.shipped || 0) + (statusCounts.in_transit || 0)
                 : statusCounts[f.id] || 0;
 
           return (

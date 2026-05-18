@@ -3,6 +3,7 @@ import { runMigrations } from "./db/migrate";
 import { seedDatabase, ensureAdminUser } from "./db/seed";
 import { logger } from "./lib/logger";
 import { startScheduler } from "./services/scheduler";
+import { drainEventQueue } from "./services/analytics.service";
 
 const rawPort = process.env["PORT"];
 
@@ -53,6 +54,8 @@ async function main() {
   httpServer.listen(port, () => {
     logger.info({ port }, "Server listening");
     startScheduler();
+    // Drain analytics event queue from Redis every 5s
+    setInterval(() => drainEventQueue().catch(() => {}), 5000);
   });
 }
 

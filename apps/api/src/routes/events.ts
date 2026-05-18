@@ -1,75 +1,115 @@
 import { Router, type Request, type Response } from "express";
-import { authenticate } from "../middlewares/authenticate";
-import { trackEvent, getIntentCounts, getLiveVisitorsByStore, getTrendingProducts, getActivityFeed, type EventType } from "../services/eventService";
+import { eq } from "drizzle-orm";
+import { db } from "../db";
+import { storesTable } from "../db/schema";
+import { trackEvent, type AnalyticsEventType } from "../services/analytics.service";
+import { getFunnel, getProductAnalytics, getLiveVisitors } from "../services/analytics.service";
+import { logger } from "../lib/logger";
 
-const router = Router();
+/** Resolve storeId from authenticated user. */
+async function resolveStoreId(req: Request): Promise<string | null> {
+  if (req.tenant?.storeId) return req.tenant.storeId;
+  if (req.user?.id) {
+    const store = await db.query.storesTable.findFirst({ where: eq(storesTable.userId, req.user.id), columns: { id: true } });
+    if (store) return store.id;
+  }
+  return null;
+}
 
-// Track an event (called from frontend)
-router.post("/", (req: Request, res: Response): void => {
-  const { storeId, sessionId, eventType, productId, orderId, amount, metadata } = req.body;
+// ── Public routes (no auth) ──
+export const publicEventsRouter = Router();
 
+const VALID_EVENTS = new Set(["page_view", "product_view", "add_to_cart", "begin_checkout", "purchase"]);
+
+publicEventsRouter.post("/batch", async (req: Request, res: Response): Promise<void> => {
+  const { events } = req.body;
+  if (!Array.isArray(events) || events.length === 0) {
+    res.status(400).json({ error: "events array required" });
+    return;
+  }
+  if (events.length > 100) {
+    res.status(400).json({ error: "max 100 events per batch" });
+    return;
+  }
+  const ua = (req.headers["user-agent"] || "").slice(0, 500);
+  for (const ev of events) {
+    if (!ev.storeId || !ev.sessionId || !VALID_EVENTS.has(ev.eventType)) continue;
+    trackEvent({
+      storeId: ev.storeId,
+      sessionId: ev.sessionId.slice(0, 100),
+      eventType: ev.eventType,
+      productId: ev.productId,
+      orderId: ev.orderId,
+      url: typeof ev.url === "string" ? ev.url.slice(0, 1000) : undefined,
+      referrer: ev.referrer?.slice(0, 500) || (req.headers["referer"] as string)?.slice(0, 500) || undefined,
+      userAgent: ua,
+      metadata: ev.metadata || undefined,
+    });
+  }
+  res.json({ ok: true });
+});
+
+publicEventsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
+  const { storeId, sessionId, eventType, productId, orderId, metadata } = req.body;
   if (!storeId || !sessionId || !eventType) {
     res.status(400).json({ error: "Missing required fields" });
     return;
   }
-
-  const validEvents: EventType[] = ["page_view", "product_view", "add_to_cart", "begin_checkout", "purchase", "search", "wishlist"];
-  if (!validEvents.includes(eventType)) {
+  if (!VALID_EVENTS.has(eventType)) {
     res.status(400).json({ error: "Invalid event type" });
     return;
   }
-
   trackEvent({
     storeId,
-    sessionId,
-    eventType,
+    sessionId: sessionId.slice(0, 100),
+    eventType: eventType as AnalyticsEventType,
     productId,
     orderId,
-    amount,
+    userAgent: (req.headers["user-agent"] || "").slice(0, 500),
     metadata,
-    timestamp: Date.now(),
   });
-
   res.json({ ok: true });
 });
 
-// Get activity feed
-router.get("/activity", authenticate, (req: Request, res: Response): void => {
-  const userId = req.user?.id;
-  if (!userId) {
-    res.status(401).json({ error: "Unauthorized" });
-    return;
+// ── Authenticated routes ──
+const router = Router();
+
+router.get("/funnel", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const storeId = await resolveStoreId(req);
+    if (!storeId) { res.status(400).json({ error: "Could not resolve store" }); return; }
+    const hours = Math.min(168, Math.max(1, parseInt(req.query.hours as string) || 24));
+    const funnel = await getFunnel(storeId, hours);
+    res.json({ funnel, hours });
+  } catch (err) {
+    logger.error({ err }, "GET /events/funnel error");
+    res.status(500).json({ error: "Failed to get funnel" });
   }
-
-  // Get storeId from user - in production, get from user's store
-  const storeId = (req.query.storeId as string) || "default";
-  const limit = parseInt(req.query.limit as string) || 20;
-
-  const feed = getActivityFeed(storeId, limit);
-  res.json({ activities: feed });
 });
 
-// Get intent counts
-router.get("/intent", authenticate, (req: Request, res: Response): void => {
-  const storeId = (req.query.storeId as string) || "default";
-  const hours = parseInt(req.query.hours as string) || 1;
-  const counts = getIntentCounts(storeId, hours);
-  res.json(counts);
+router.get("/products", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const storeId = await resolveStoreId(req);
+    if (!storeId) { res.status(400).json({ error: "Could not resolve store" }); return; }
+    const hours = Math.min(8760, Math.max(1, parseInt(req.query.hours as string) || 168));
+    const products = await getProductAnalytics(storeId, hours);
+    res.json({ products, hours });
+  } catch (err) {
+    logger.error({ err }, "GET /events/products error");
+    res.status(500).json({ error: "Failed to get product analytics" });
+  }
 });
 
-// Get live visitors
-router.get("/visitors", authenticate, (req: Request, res: Response): void => {
-  const storeId = (req.query.storeId as string) || "default";
-  const visitors = getLiveVisitorsByStore(storeId);
-  res.json(visitors);
-});
-
-// Get trending products
-router.get("/trending", authenticate, (req: Request, res: Response): void => {
-  const storeId = (req.query.storeId as string) || "default";
-  const hours = parseInt(req.query.hours as string) || 1;
-  const trending = getTrendingProducts(storeId, hours);
-  res.json({ trending });
+router.get("/live", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const storeId = await resolveStoreId(req);
+    if (!storeId) { res.status(400).json({ error: "Could not resolve store" }); return; }
+    const visitors = await getLiveVisitors(storeId);
+    res.json(visitors);
+  } catch (err) {
+    logger.error({ err }, "GET /events/live error");
+    res.status(500).json({ error: "Failed to get live visitors" });
+  }
 });
 
 export default router;

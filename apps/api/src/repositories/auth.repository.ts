@@ -1,5 +1,5 @@
 import { and, eq, gt } from "drizzle-orm";
-import { db, passwordResetTokensTable, refreshTokensTable, storesTable, usersTable } from "../db";
+import { db, passwordResetTokensTable, refreshTokensTable, storesTable, storeUsersTable, usersTable } from "../db";
 
 type NewUser = {
   name: string;
@@ -35,10 +35,14 @@ export async function findUserById(id: string) {
       email: usersTable.email,
       plan: usersTable.plan,
       isActive: usersTable.isActive,
-      storeId: storesTable.id,
+      storeId: storeUsersTable.storeId,
     })
     .from(usersTable)
-    .leftJoin(storesTable, eq(storesTable.userId, usersTable.id))
+    .leftJoin(storeUsersTable, and(
+      eq(storeUsersTable.userId, usersTable.id),
+      eq(storeUsersTable.role, "owner"),
+      eq(storeUsersTable.status, "active"),
+    ))
     .where(eq(usersTable.id, id))
     .limit(1);
 

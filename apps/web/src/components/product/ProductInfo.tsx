@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Heart, Minus, Plus, Star, Truck, Wallet, ShieldCheck, Zap, RotateCcw, MessageCircle } from "lucide-react";
+import { Heart, Minus, Plus, Star, Truck, Wallet, ShieldCheck, Zap, RotateCcw, MessageCircle, ShoppingCart } from "lucide-react";
 import type { Product, ProductVariant } from "@/types";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
@@ -12,6 +12,7 @@ import { WHATSAPP } from "@/lib/constants";
 import { buildWhatsAppOrderMessage } from "@/lib/whatsapp";
 import { trackAddToCart } from "@/lib/analytics";
 import { QuickOrderModal } from "@/components/product/QuickOrderModal";
+import { useToast } from "@/components/ui/notifications/toast-system";
 
 type Props = {
   product: Product;
@@ -22,8 +23,9 @@ type Props = {
 };
 
 export function ProductInfo({ product, variantList, selected, selVariantId, onSelectVariant }: Props) {
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const { has, toggle } = useWishlist();
+  const toast = useToast();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
@@ -59,6 +61,7 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
     trackAddToCart(product.id, product.name, qty, variantPrice);
     setAdded(true);
     setTimeout(() => setAdded(false), 2000);
+    toast.productAdded();
   }
 
   const categoryLabel = (product.category || "General").trim() || "General";

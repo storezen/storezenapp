@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { Router } from "express";
 import { db, influencersTable } from "../db";
+import { trackReferralClick } from "../services/referral.service";
 
 const router = Router();
 
@@ -15,6 +16,9 @@ router.get("/ref/:code", async (req, res) => {
       .update(influencersTable)
       .set({ totalClicks: sql`${influencersTable.totalClicks} + 1` })
       .where(eq(influencersTable.id, influencer.id));
+
+    // Log referral click event
+    trackReferralClick(influencer.storeId, influencer.id, influencer.refCode).catch(() => {});
 
     res.cookie("ref_code", influencer.refCode, {
       maxAge: 7 * 24 * 60 * 60 * 1000,

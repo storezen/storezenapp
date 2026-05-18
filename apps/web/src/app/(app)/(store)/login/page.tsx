@@ -25,7 +25,7 @@ export default function LoginPage() {
       setLoading(true);
       setError("");
       await login(email, password);
-      router.push("/dashboard");
+      router.push("/account");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

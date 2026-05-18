@@ -25,16 +25,20 @@ import type { Order } from "@/types";
 const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
   new: { label: "New", color: "text-amber-700", bg: "bg-amber-50" },
   pending: { label: "Pending", color: "text-amber-700", bg: "bg-amber-50" },
+  pending_confirmation: { label: "Pending", color: "text-amber-700", bg: "bg-amber-50" },
+  created: { label: "New", color: "text-amber-700", bg: "bg-amber-50" },
   confirmed: { label: "Confirmed", color: "text-emerald-700", bg: "bg-emerald-50" },
   processing: { label: "Processing", color: "text-emerald-700", bg: "bg-emerald-50" },
+  packed: { label: "Packed", color: "text-emerald-700", bg: "bg-emerald-50" },
   shipped: { label: "Shipped", color: "text-violet-700", bg: "bg-violet-50" },
+  in_transit: { label: "In Transit", color: "text-violet-700", bg: "bg-violet-50" },
   out_for_delivery: { label: "Out for Delivery", color: "text-violet-700", bg: "bg-violet-50" },
   delivered: { label: "Delivered", color: "text-emerald-700", bg: "bg-emerald-50" },
   cancelled: { label: "Cancelled", color: "text-red-700", bg: "bg-red-50" },
   returned: { label: "Returned", color: "text-orange-700", bg: "bg-orange-50" },
 };
 
-const statusOrder = ["new", "confirmed", "shipped", "delivered"];
+const statusOrder = ["new", "pending_confirmation", "confirmed", "processing", "packed", "shipped", "in_transit", "out_for_delivery", "delivered"];
 
 export default function OrderDetailPage() {
   const router = useRouter();
@@ -70,9 +74,9 @@ export default function OrderDetailPage() {
       async () => {
         setUpdating(true);
         try {
-          await authFetch(`/orders/${order.id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ orderStatus: newStatus }),
+          await authFetch(`/orders/${order.id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status: newStatus }),
           });
           setOrder({ ...order, order_status: newStatus });
           toast.success(`Order ${newStatus} successfully`);

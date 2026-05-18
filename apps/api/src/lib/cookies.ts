@@ -3,13 +3,13 @@ import type { CookieOptions } from "express";
 const isProduction = process.env.NODE_ENV === "production";
 
 export const TOKEN_COOKIE = "token";
-export const REFRESH_COOKIE = "refreshToken";
+export const REFRESH_COOKIE = "refresh_token";
 
 function baseCookie(): CookieOptions {
   return {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
+    sameSite: isProduction ? "lax" : "lax",
     path: "/",
   };
 }

@@ -18,15 +18,16 @@ const abandonSchema = z.object({
     .min(1),
   customerName: z.string().max(255).optional(),
   customerPhone: z.string().min(7).max(50).optional(),
+  customerEmail: z.string().email().optional().or(z.literal("")),
 });
 
 export async function abandonCartController(req: Request, res: Response) {
   try {
     const parsed = abandonSchema.safeParse(req.body);
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const { storeId, items, customerName, customerPhone } = parsed.data;
-    if (!customerPhone) return res.status(400).json({ error: "customerPhone is required for recovery" });
-    const row = await recordAbandonedSnapshot({ storeId, items, customerName, customerPhone });
+    const { storeId, items, customerName, customerPhone, customerEmail } = parsed.data;
+    if (!customerPhone && !customerEmail) return res.status(400).json({ error: "customerPhone or customerEmail required" });
+    const row = await recordAbandonedSnapshot({ storeId, items, customerName, customerPhone, customerEmail: customerEmail || undefined });
     return res.status(201).json({ id: row?.id });
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to save";

@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PremiumHomePage } from "@/components/home/PremiumHomePage";
+import { HomePageView } from "@/components/home/HomePageView";
+import type { HomePageContentV1 } from "@/lib/cms/homepage-block-types";
 
 export default function CmsStorefrontPage({ params }: { params: { slug: string } }) {
-  const [storeData, setStoreData] = useState<{ name: string; active: boolean } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [homePage, setHomePage] = useState<HomePageContentV1 | null>(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     async function fetchStore() {
@@ -15,30 +16,22 @@ export default function CmsStorefrontPage({ params }: { params: { slug: string }
         const res = await fetch(`${baseUrl}/stores/${params.slug}`);
         if (!res.ok) throw new Error("Not found");
         const data = await res.json();
-        setStoreData(data);
+        if (data.homePage) {
+          setHomePage(data.homePage as HomePageContentV1);
+        }
       } catch {
-        setStoreData(null);
-      } finally {
-        setLoading(false);
+        setError(true);
       }
     }
     fetchStore();
   }, [params.slug]);
 
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" />
-      </div>
-    );
-  }
-
-  if (!storeData) {
+  if (error) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-6">
         <p className="text-6xl font-extrabold text-zinc-200">404</p>
-        <p className="mt-4 text-xl font-bold text-zinc-700">Page not found</p>
-        <p className="mt-2 text-sm text-zinc-500">This page doesn&apos;t exist.</p>
+        <p className="mt-4 text-xl font-bold text-zinc-700">Store not found</p>
+        <p className="mt-2 text-sm text-zinc-500">This store doesn&apos;t exist.</p>
         <Link href="/" className="mt-6 text-sm font-medium text-emerald-600 hover:text-emerald-700">
           &larr; Go to homepage
         </Link>
@@ -46,5 +39,13 @@ export default function CmsStorefrontPage({ params }: { params: { slug: string }
     );
   }
 
-  return <PremiumHomePage />;
+  if (!homePage) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" />
+      </div>
+    );
+  }
+
+  return <HomePageView initialContent={homePage} />;
 }

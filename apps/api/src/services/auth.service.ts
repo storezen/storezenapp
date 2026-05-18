@@ -3,7 +3,10 @@ import jwt from "jsonwebtoken";
 import { eq, and, or } from "drizzle-orm";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { logger } from "../lib/logger";
+import { emitUserEvent } from "./eventBus";
 import { sendPasswordResetEmail } from "../lib/email";
+import { blacklistToken } from "./jwt-blacklist.service";
+import { createStripeCustomer } from "./billing.service";
 import { db, storesTable, usersTable, storeUsersTable, cmsPagesTable, storePagesTable } from "../db";
 import { DEFAULT_HOME_PAGE } from "../lib/home-page";
 import {
@@ -40,11 +43,15 @@ function slugify(input: string) {
 }
 
 export function generateToken(payload: AuthPayload) {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
+  return jwt.sign(
+    { ...payload, jti: randomUUID(), iss: "storezen", aud: "storezen-api" },
+    getJwtSecret(),
+    { expiresIn: "7d", algorithm: "HS256" },
+  );
 }
 
 export function verifyToken(token: string) {
-  return jwt.verify(token, getJwtSecret()) as AuthPayload;
+  return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"], issuer: "storezen", audience: "storezen-api" }) as AuthPayload & { jti: string };
 }
 
 function hashOpaqueToken(token: string) {
@@ -138,6 +145,9 @@ export async function register(name: string, email: string, password: string) {
 
     return { user, store };
   });
+
+  // Create Stripe customer (non-blocking)
+  createStripeCustomer({ id: result.user.id, name: result.user.name, email: result.user.email }).catch(() => {});
 
   // Tokens outside transaction (no DB risk)
   const token = generateToken({
@@ -285,13 +295,19 @@ export async function requestPasswordReset(email: string) {
 
   await createPasswordResetToken(user.id, tokenHash, expiresAt);
 
-  // Send email with reset link
-  const result = await sendPasswordResetEmail(user.email, raw);
-  if (!result.sent) {
-    logger.warn({ userId: user.id, error: result.error }, "Password reset email failed to send");
-  } else {
-    logger.info({ userId: user.id }, "Password reset email sent");
-  }
+  // Queue via event bus (with retry)
+  emitUserEvent("password_reset_requested", user.id, {
+    email: user.email,
+    resetToken: raw,
+    storeId: user.id,
+  });
+
+  // Also send directly as synchronous fallback
+  sendPasswordResetEmail(user.email, raw).then((result) => {
+    if (!result.sent) {
+      logger.warn({ userId: user.id, error: result.error }, "Password reset email fallback failed");
+    }
+  });
 
   return { message: "If the email exists, a reset link has been sent" };
 }

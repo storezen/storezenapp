@@ -20,7 +20,11 @@ export type EventType =
   | "order_shipped"
   | "order_delivered"
   | "order_cancelled"
-  | "order_returned";
+  | "order_returned"
+  // User events
+  | "user_registered"
+  | "password_reset_requested"
+  | "password_reset_completed";
 
 export interface EventRecord {
   id: string;
@@ -218,6 +222,22 @@ export function emitOrderEvent(
     eventType,
     previousStatus,
     newStatus,
+    metadata,
+    timestamp: Date.now(),
+  });
+}
+
+export function emitUserEvent(
+  eventType: EventType,
+  userId: string,
+  metadata?: Record<string, unknown>
+): void {
+  eventBus.emit({
+    orderId: userId,
+    storeId: metadata?.storeId as string || "system",
+    eventType,
+    previousStatus: null,
+    newStatus: null,
     metadata,
     timestamp: Date.now(),
   });

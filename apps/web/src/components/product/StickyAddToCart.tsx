@@ -10,6 +10,7 @@ import { useWishlist } from "@/hooks/use-wishlist";
 import { Button } from "@/components/ui/button";
 import { WHATSAPP } from "@/lib/constants";
 import { cn, formatCurrency } from "@/lib/utils";
+import { useToast } from "@/components/ui/notifications/toast-system";
 
 type Props = {
   product: Product;
@@ -23,6 +24,7 @@ type Props = {
 export function StickyAddToCart({ product, selected, stock, price, qty, onQtyChange }: Props) {
   const { addItem } = useCart();
   const { has, toggle } = useWishlist();
+  const toast = useToast();
   const router = useRouter();
   const inWishlist = has(product.id);
   const outOfStock = stock <= 0;
@@ -43,6 +45,7 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
     });
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
+    toast.productAdded();
   }
 
   function handleBuyNow() {

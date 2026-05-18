@@ -5,23 +5,70 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   LayoutDashboard,
-  Package,
   ShoppingCart,
+  Package,
   Users,
+  BarChart3,
+  FileText,
+  Layout,
   Settings,
   LogOut,
-  Bell,
+  ExternalLink,
   Menu,
   X,
-  Search,
+  ChevronDown,
+  Store,
+  CreditCard,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { authFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/account", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/account/products", label: "Products", icon: Package },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+  exact?: boolean;
+}
+
+const navGroups: { title?: string; items: NavItem[] }[] = [
+  {
+    items: [
+      { href: "/account", label: "Dashboard", icon: LayoutDashboard, exact: true },
+      { href: "/account/orders", label: "Orders", icon: ShoppingCart },
+      { href: "/account/products", label: "Products", icon: Package },
+      { href: "/account/customers", label: "Customers", icon: Users },
+    ],
+  },
+  {
+    title: "Insights",
+    items: [
+      { href: "/account/analytics", label: "Analytics", icon: BarChart3 },
+      { href: "/account/reports", label: "Reports", icon: FileText },
+    ],
+  },
+  {
+    title: "Channel",
+    items: [
+      { href: "/account/homepage", label: "Homepage", icon: Layout },
+    ],
+  },
+  {
+    title: "Settings",
+    items: [
+      { href: "/account/team", label: "Team", icon: Users },
+      { href: "/account/developers", label: "Developers", icon: Code2 },
+      { href: "/account/billing", label: "Billing", icon: CreditCard },
+      { href: "/account/settings", label: "Settings", icon: Settings },
+    ],
+  },
+];
+
+const bottomNav: NavItem[] = [
+  { href: "/account", label: "Home", icon: LayoutDashboard, exact: true },
   { href: "/account/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/account/products", label: "Products", icon: Package },
+  { href: "/account/customers", label: "Customers", icon: Users },
   { href: "/account/settings", label: "Settings", icon: Settings },
 ];
 
@@ -30,14 +77,35 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [productCount, setProductCount] = useState<number | null>(null);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(true);
+  const [storesExpanded, setStoresExpanded] = useState(true);
 
   useEffect(() => {
     if (!loading && !user) router.push("/login");
   }, [user, loading, router]);
 
+  useEffect(() => {
+    if (user?.storeId) {
+      authFetch("/products?limit=1").then((r) => {
+        const data = r as { products?: unknown[] };
+        setProductCount(data.products?.length ?? 0);
+      }).catch(() => {});
+    }
+  }, [user?.storeId]);
+
+  useEffect(() => {
+    setOnboardingDismissed(localStorage.getItem("onboarding_dismissed") === "true");
+  }, []);
+
   function handleLogout() {
     logout();
     router.push("/");
+  }
+
+  function dismissOnboarding() {
+    localStorage.setItem("onboarding_dismissed", "true");
+    setOnboardingDismissed(true);
   }
 
   function isActive(href: string, exact?: boolean) {
@@ -45,10 +113,13 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
     return pathname.startsWith(href);
   }
 
+  const hasProducts = productCount !== null && productCount > 0;
+  const isSetup = pathname.startsWith("/setup");
+
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center bg-zinc-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-900 border-t-transparent" />
       </div>
     );
   }
@@ -57,147 +128,228 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
 
   return (
     <div className="flex h-screen bg-zinc-50">
-      {/* Sidebar - Desktop */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-zinc-200">
-        {/* Logo */}
-        <div className="flex h-14 items-center gap-2 px-4 border-b border-zinc-100">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500">
-            <span className="text-white font-bold text-sm">Z</span>
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-56 xl:w-60 bg-white border-r border-zinc-200">
+        <div className="flex h-14 items-center gap-2.5 px-4 border-b border-zinc-100">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900">
+            <Store className="h-3.5 w-3.5 text-white" />
           </div>
-          <div>
-            <p className="font-semibold text-zinc-900">My Store</p>
-            <p className="text-xs text-zinc-500">Store Dashboard</p>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-zinc-900 truncate leading-tight">
+              {user.name || "My Store"}
+            </p>
           </div>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 p-3 space-y-1">
-          {navItems.map((item) => {
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                  active
-                    ? "bg-zinc-900 text-white"
-                    : "text-zinc-600 hover:bg-zinc-100"
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-5">
+          {navGroups.map((group, gi) => (
+            <div key={gi}>
+              {group.title && (
+                <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {group.title}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(item.href, item.exact);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-all",
+                        active
+                          ? "bg-zinc-900 text-white shadow-sm"
+                          : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100"
+                      )}
+                    >
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        {/* Quick Links */}
-        <div className="p-3 border-t border-zinc-100">
+        {/* Getting Started */}
+        {!hasProducts && !isSetup && !onboardingDismissed && (
+          <div className="mx-2 mb-2 p-3 rounded-xl bg-zinc-900">
+            <button onClick={dismissOnboarding} className="float-right text-zinc-400 hover:text-white">
+              <X className="h-3 w-3" />
+            </button>
+            <p className="text-xs font-semibold text-white mb-2">Getting Started</p>
+            <div className="space-y-1.5">
+              <Link href="/account/products/new" className="flex items-center gap-2 text-[11px] text-zinc-300 hover:text-white">
+                <div className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                Add your first product
+              </Link>
+              <Link href="/account/homepage" className="flex items-center gap-2 text-[11px] text-zinc-300 hover:text-white">
+                <div className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                Customize homepage
+              </Link>
+              <Link href="/account/settings" className="flex items-center gap-2 text-[11px] text-zinc-300 hover:text-white">
+                <div className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                Set up delivery
+              </Link>
+              <Link href={user.storeSlug ? `/${user.storeSlug}` : "/"} className="flex items-center gap-2 text-[11px] text-zinc-300 hover:text-white">
+                <div className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                Share your store
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <div className="p-2 border-t border-zinc-100 space-y-0.5">
           <Link
-            href="/"
+            href={user.storeSlug ? `/${user.storeSlug}` : "/"}
             target="_blank"
-            className="flex items-center gap-2 px-3 py-2 text-sm text-emerald-600 hover:bg-emerald-50 rounded-lg"
+            className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 transition-colors"
           >
-            <Search className="h-4 w-4" />
-            View Store
+            <ExternalLink className="h-3.5 w-3.5" />
+            View My Store
           </Link>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2 w-full px-3 py-2 mt-2 text-sm text-red-600 hover:bg-red-50 rounded-lg"
+            className="flex items-center gap-2 w-full px-2.5 py-2 text-sm text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <LogOut className="h-4 w-4" />
-            Logout
+            <span className="text-xs">Logout</span>
           </button>
         </div>
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
+      {/* Mobile Sidebar Drawer */}
       {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
-
-      {/* Mobile Sidebar */}
       <div className={cn(
-        "fixed inset-y-0 left-0 z-50 w-64 bg-white transform transition-transform lg:hidden",
+        "fixed inset-y-0 left-0 z-50 w-72 bg-white transform transition-transform lg:hidden shadow-xl",
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <div className="flex h-14 items-center justify-between px-4 border-b border-zinc-100">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500">
-              <span className="text-white font-bold text-sm">Z</span>
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900">
+              <Store className="h-3.5 w-3.5 text-white" />
             </div>
-            <span className="font-semibold text-zinc-900">My Store</span>
+            <span className="font-semibold text-sm text-zinc-900">{user.name || "My Store"}</span>
           </div>
-          <button onClick={() => setSidebarOpen(false)}>
-            <X className="h-5 w-5 text-zinc-500" />
+          <button onClick={() => setSidebarOpen(false)} className="p-1.5 hover:bg-zinc-100 rounded-lg">
+            <X className="h-4 w-4 text-zinc-400" />
           </button>
         </div>
-        <nav className="p-3 space-y-1">
-          {navItems.map((item) => {
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium",
-                  active ? "bg-zinc-900 text-white" : "text-zinc-600"
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav className="p-3 space-y-5 overflow-y-auto h-[calc(100vh-3.5rem)]">
+          {navGroups.map((group, gi) => (
+            <div key={gi}>
+              {group.title && (
+                <p className="px-2 mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {group.title}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(item.href, item.exact);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setSidebarOpen(false)}
+                      className={cn(
+                        "flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-sm font-medium",
+                        active ? "bg-zinc-900 text-white" : "text-zinc-600"
+                      )}
+                    >
+                      <item.icon className="h-4 w-4" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
-        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-zinc-100">
-          <Link
-            href="/"
-            target="_blank"
-            className="flex items-center gap-2 px-3 py-2 text-sm text-emerald-600 hover:bg-emerald-50 rounded-lg"
-          >
-            <Search className="h-4 w-4" />
-            View Store
-          </Link>
-        </div>
       </div>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Header */}
-        <header className="flex h-14 items-center justify-between px-4 bg-white border-b border-zinc-200 lg:px-6">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="lg:hidden p-2 hover:bg-zinc-100 rounded-lg"
-          >
-            <Menu className="h-5 w-5 text-zinc-600" />
-          </button>
-
+        <header className="flex h-14 items-center justify-between px-4 bg-white border-b border-zinc-200 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-zinc-100 rounded-lg">
-              <Search className="h-4 w-4 text-zinc-400" />
-              <input
-                type="text"
-                placeholder="Search..."
-                className="bg-transparent text-sm text-zinc-600 placeholder-zinc-400 outline-none w-32"
-              />
-            </div>
-            <button className="p-2 hover:bg-zinc-100 rounded-lg relative">
-              <Bell className="h-5 w-5 text-zinc-600" />
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 hover:bg-zinc-100 rounded-lg -ml-2"
+              aria-label="Open sidebar"
+            >
+              <Menu className="h-5 w-5 text-zinc-500" />
+            </button>
+            <Link
+              href={user.storeSlug ? `/${user.storeSlug}` : "/"}
+              target="_blank"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 text-white text-xs font-medium rounded-lg hover:bg-zinc-800 transition-colors shadow-sm"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              View My Store
+            </Link>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-zinc-400 hidden sm:block">{user.email}</span>
+            <button
+              onClick={handleLogout}
+              className="text-xs text-zinc-400 hover:text-red-500 transition-colors"
+            >
+              Sign out
             </button>
           </div>
         </header>
 
-        {/* Page Content */}
         <main className="flex-1 overflow-auto p-4 lg:p-6 pb-20 lg:pb-6">
           {children}
         </main>
+
+        {/* Mobile Bottom Nav */}
+        <nav className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white border-t border-zinc-200 safe-bottom">
+          <div className="flex items-center justify-around h-14">
+            {bottomNav.map((item) => {
+              const active = isActive(item.href, item.exact);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors",
+                    active ? "text-zinc-900" : "text-zinc-400"
+                  )}
+                >
+                  {active && <div className="h-0.5 w-6 rounded-full bg-zinc-900 mb-0.5" />}
+                  <item.icon className={cn("h-5 w-5", active ? "text-zinc-900" : "text-zinc-400")} />
+                  <span className="text-[10px] font-medium">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </div>
+  );
+}
+
+function Code2(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m18 16 4-4-4-4" />
+      <path d="m6 8-4 4 4 4" />
+      <path d="m14.5 4-5 16" />
+    </svg>
   );
 }

@@ -1,17 +1,46 @@
 "use client";
 
+import { useMemo } from "react";
 import Image, { type ImageProps } from "next/image";
-import { shouldUnoptimizeImageSrc } from "@/lib/images";
+import { maybeResizeCdnUrl, shouldUnoptimizeImageSrc } from "@/lib/images";
 
-/**
- * For user-supplied / CDN images: avoid Next's optimizer fetch (often 403 on cheap hosting & foreign CDNs).
- * Local `import img from "..."` still uses the default optimizer.
- */
-export function CdnImage({ src, alt, unoptimized, ...rest }: ImageProps) {
+export function CdnImage({ src, alt, unoptimized, width, height, ...rest }: ImageProps) {
   if (typeof src !== "string") {
-    return <Image src={src} alt={alt} {...rest} />;
+    return <Image src={src} alt={alt} width={width} height={height} {...rest} />;
   }
   if (!src) return null;
+
   const bypass = unoptimized ?? shouldUnoptimizeImageSrc(src);
-  return <Image src={src} alt={alt} unoptimized={bypass} {...rest} />;
+  const resizedSrc = useMemo(() => {
+    if (bypass && width && typeof width === "number") {
+      return maybeResizeCdnUrl(src, width);
+    }
+    return src;
+  }, [src, bypass, width]);
+
+  if (bypass && !height) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={resizedSrc}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        {...(rest as React.ImgHTMLAttributes<HTMLImageElement>)}
+      />
+    );
+  }
+
+  return (
+    <Image
+      src={resizedSrc}
+      alt={alt}
+      unoptimized={bypass}
+      width={width}
+      height={height}
+      sizes={rest.sizes ?? (width && typeof width === "number" ? `${width}px` : "100vw")}
+      {...rest}
+    />
+  );
 }

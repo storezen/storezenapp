@@ -18,7 +18,7 @@ type Props = {
 
 export function OrderStatusTimeline({ currentStep }: Props) {
   const normalized =
-    currentStep === "new" || currentStep === "pending"
+    currentStep === "new" || currentStep === "pending" || currentStep === "pending_confirmation" || currentStep === "created"
       ? "placed"
       : currentStep === "cancelled"
         ? "placed"

@@ -4,6 +4,7 @@ type PlaceOrderInput = {
   storeId: string;
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
   customerCity: string;
   customerAddress: string;
   paymentMethod: string;

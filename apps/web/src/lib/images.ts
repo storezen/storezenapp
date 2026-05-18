@@ -37,8 +37,24 @@ function looksLikeUrl(s: string) {
   return s.startsWith("https://") || s.startsWith("http://");
 }
 
+const CDN_PATTERNS = [
+  /^https?:\/\/res\.cloudinary\.com\//i,
+  /^https?:\/\/[^/]+\.cloudinary\.com\//i,
+];
+
 /** Remote URLs often break `next/image` optimization (server fetch 403/timeout). */
 export function shouldUnoptimizeImageSrc(src: string) {
   if (!src) return true;
-  return looksLikeUrl(src) || src.startsWith("//");
+  return (looksLikeUrl(src) || src.startsWith("//")) && !CDN_PATTERNS.some((p) => p.test(src));
+}
+
+/**
+ * Append Cloudinary transformation params to resize remote images to `width`.
+ * Only transforms Cloudinary URLs; returns the original URL for everything else.
+ */
+export function maybeResizeCdnUrl(src: string, width: number): string {
+  if (!src) return src;
+  if (!CDN_PATTERNS.some((p) => p.test(src))) return src;
+  const sep = src.includes("?") ? "&" : "?";
+  return `${src}${sep}w=${Math.ceil(width)}&q=auto&f=auto`;
 }

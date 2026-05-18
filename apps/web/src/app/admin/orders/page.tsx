@@ -66,7 +66,12 @@ export default function AdminOrdersPage() {
 
   const filtered = orders
     .filter((o) => {
-      if (status !== "all" && o.order_status !== status) return false;
+      if (status !== "all") {
+        const orderStatus = o.order_status ?? "";
+        if (status === "pending") {
+          if (!["pending", "pending_confirmation", "new"].includes(orderStatus)) return false;
+        } else if (orderStatus !== status) return false;
+      }
       if (search) {
         const q = search.toLowerCase();
         if (
@@ -152,7 +157,7 @@ export default function AdminOrdersPage() {
       <div className="grid grid-cols-3 gap-3 lg:grid-cols-6">
         {[
           { key: "all", label: "All", count: orders.length, color: "bg-zinc-50 text-zinc-600" },
-          { key: "pending", label: "Pending", count: orders.filter((o) => o.order_status === "pending").length, color: "bg-amber-50 text-amber-600" },
+          { key: "pending", label: "Pending", count: orders.filter((o) => ["pending", "pending_confirmation", "new"].includes(o.order_status ?? "")).length, color: "bg-amber-50 text-amber-600" },
           { key: "confirmed", label: "Confirmed", count: orders.filter((o) => o.order_status === "confirmed").length, color: "bg-blue-50 text-blue-600" },
           { key: "processing", label: "Processing", count: orders.filter((o) => o.order_status === "processing").length, color: "bg-violet-50 text-violet-600" },
           { key: "shipped", label: "Shipped", count: orders.filter((o) => o.order_status === "shipped").length, color: "bg-indigo-50 text-indigo-600" },

@@ -33,8 +33,13 @@ import type { Order } from "@/types";
 
 const statusSteps = [
   { id: "pending", label: "Pending", icon: Clock, color: "amber" },
+  { id: "pending_confirmation", label: "Pending", icon: Clock, color: "amber" },
   { id: "confirmed", label: "Confirmed", icon: Package, color: "blue" },
+  { id: "processing", label: "Processing", icon: Package, color: "blue" },
+  { id: "packed", label: "Packed", icon: Package, color: "blue" },
   { id: "shipped", label: "Shipped", icon: Truck, color: "violet" },
+  { id: "in_transit", label: "In Transit", icon: Truck, color: "violet" },
+  { id: "out_for_delivery", label: "Out for Delivery", icon: MapPin, color: "violet" },
   { id: "delivered", label: "Delivered", icon: CheckCircle, color: "emerald" },
 ];
 
@@ -71,9 +76,9 @@ export default function AdminOrderDetailPage() {
       async () => {
         setUpdating(true);
         try {
-          await authFetch(`/orders/${order.id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ orderStatus: newStatus }),
+          await authFetch(`/orders/${order.id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status: newStatus }),
           });
           setOrder({ ...order, order_status: newStatus });
           toast.success(`Order marked as ${newStatus}`);

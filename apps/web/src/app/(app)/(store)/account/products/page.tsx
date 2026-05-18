@@ -12,6 +12,8 @@ import {
   Eye,
   Grid,
   List,
+  CheckCircle2,
+  Tag,
 } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -19,206 +21,406 @@ import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/notifications/toast-system";
 import { useConfirmModal } from "@/components/ui/notifications/modal-system";
-import { SkeletonList } from "@/components/ui/notifications/loading-states";
 import type { Product } from "@/types";
+
+type ViewMode = "grid" | "list";
+type StatusFilter = "all" | "active" | "draft";
+type StockFilter = "all" | "low" | "out";
 
 export default function ProductsPage() {
   const router = useRouter();
+  const toast = useToast();
+  const { deleteProduct } = useConfirmModal();
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("list");
-  const toast = useToast();
-  const { deleteProduct } = useConfirmModal();
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [stockFilter, setStockFilter] = useState<StockFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   useEffect(() => {
     authFetch("/products")
       .then((data: unknown) => {
         const response = data as { products?: Product[] };
-        setProducts(response.products ?? []);
+        const list = response.products ?? [];
+        setProducts(list);
+        const cats = new Set<string>();
+        list.forEach((p) => { if (p.category) cats.add(p.category); });
+        setCategories(Array.from(cats).sort());
       })
-      .catch(() => {
-        // Handle error silently - show empty state
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleDeleteProduct = (productId: string) => {
+  function filtered() {
+    return products.filter((p) => {
+      if (search && !p.name?.toLowerCase().includes(search.toLowerCase())) return false;
+      if (statusFilter === "active" && p.is_active === false) return false;
+      if (statusFilter === "draft" && p.is_active !== false) return false;
+      if (stockFilter === "low" && (p.stock ?? 0) > (p.low_stock_threshold ?? 5)) return false;
+      if (stockFilter === "low" && (p.stock ?? 0) === 0) return false;
+      if (stockFilter === "out" && (p.stock ?? 0) > 0) return false;
+      if (categoryFilter && p.category !== categoryFilter) return false;
+      return true;
+    });
+  }
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (selected.size === filtered().length) setSelected(new Set());
+    else setSelected(new Set(filtered().map((p) => p.id)));
+  }
+
+  async function bulkActivate() {
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selected).map((id) =>
+          authFetch(`/products/${id}`, { method: "PATCH", body: JSON.stringify({ isActive: true, isDraft: false }) })
+        )
+      );
+      setProducts((prev) => prev.map((p) => selected.has(p.id) ? { ...p, is_active: true, is_draft: false } : p));
+      toast.success(`${selected.size} products activated`);
+      setSelected(new Set());
+    } catch { toast.error("Bulk activation failed"); }
+    finally { setBulkLoading(false); }
+  }
+
+  async function bulkDeactivate() {
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selected).map((id) =>
+          authFetch(`/products/${id}`, { method: "PATCH", body: JSON.stringify({ isActive: false, isDraft: true }) })
+        )
+      );
+      setProducts((prev) => prev.map((p) => selected.has(p.id) ? { ...p, is_active: false, is_draft: true } : p));
+      toast.success(`${selected.size} products deactivated`);
+      setSelected(new Set());
+    } catch { toast.error("Bulk deactivation failed"); }
+    finally { setBulkLoading(false); }
+  }
+
+  async function bulkDelete() {
+    if (!window.confirm(`Delete ${selected.size} products? This cannot be undone.`)) return;
+    setBulkLoading(true);
+    try {
+      await Promise.all(
+        Array.from(selected).map((id) => authFetch(`/products/${id}`, { method: "DELETE" }))
+      );
+      setProducts((prev) => prev.filter((p) => !selected.has(p.id)));
+      toast.success(`${selected.size} products deleted`);
+      setSelected(new Set());
+    } catch { toast.error("Bulk delete failed"); }
+    finally { setBulkLoading(false); }
+  }
+
+  function handleDelete(productId: string) {
     deleteProduct(() => {
       authFetch(`/products/${productId}`, { method: "DELETE" })
         .then(() => {
-          setProducts(prev => prev.filter(p => p.id !== productId));
-          toast.success("Product deleted successfully");
+          setProducts((prev) => prev.filter((p) => p.id !== productId));
+          toast.success("Product deleted");
         })
         .catch(() => toast.error("Failed to delete product"));
     });
-  };
+  }
 
-  const filteredProducts = products.filter(p =>
-    p.name?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredProducts = filtered();
+  const hasFilters = search || statusFilter !== "all" || stockFilter !== "all" || categoryFilter;
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-8 w-40 bg-zinc-200 rounded-lg animate-pulse" />
+        <div className="h-10 bg-zinc-100 rounded-lg animate-pulse" />
+        <div className="space-y-2">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-16 bg-zinc-100 rounded-xl animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Products</h1>
-          <p className="mt-1 text-sm text-zinc-500">{products.length} total products</p>
+          <h1 className="text-lg font-bold text-zinc-900">Products</h1>
+          <p className="text-xs text-zinc-500">
+            {products.length} product{products.length !== 1 ? "s" : ""}
+            {filteredProducts.length < products.length && ` (${filteredProducts.length} shown)`}
+          </p>
         </div>
-        <Button onClick={() => router.push("/account/products/new")} className="gap-2">
-          <Plus className="h-4 w-4" />
-          Add Product
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => router.push("/account/products/categories")}>
+            <Tag className="h-4 w-4 mr-1" />
+            Categories
+          </Button>
+          <Button size="sm" onClick={() => router.push("/account/products/new")}>
+            <Plus className="h-4 w-4 mr-1" />
+            Add Product
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px] max-w-xs">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <Input
             placeholder="Search products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10"
+            className="pl-9 h-9 text-sm"
           />
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant={viewMode === "list" ? "primary" : "outline"}
-            size="sm"
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+          className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm text-zinc-600"
+        >
+          <option value="all">All status</option>
+          <option value="active">Active</option>
+          <option value="draft">Draft</option>
+        </select>
+        <select
+          value={stockFilter}
+          onChange={(e) => setStockFilter(e.target.value as StockFilter)}
+          className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm text-zinc-600"
+        >
+          <option value="all">All stock</option>
+          <option value="low">Low stock</option>
+          <option value="out">Out of stock</option>
+        </select>
+        {categories.length > 0 && (
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm text-zinc-600"
+          >
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        )}
+        <div className="flex items-center gap-1 ml-auto">
+          <button
             onClick={() => setViewMode("list")}
+            className={cn("p-1.5 rounded-lg", viewMode === "list" ? "bg-zinc-100 text-zinc-900" : "text-zinc-400 hover:text-zinc-600")}
           >
             <List className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === "grid" ? "primary" : "outline"}
-            size="sm"
+          </button>
+          <button
             onClick={() => setViewMode("grid")}
+            className={cn("p-1.5 rounded-lg", viewMode === "grid" ? "bg-zinc-100 text-zinc-900" : "text-zinc-400 hover:text-zinc-600")}
           >
             <Grid className="h-4 w-4" />
-          </Button>
+          </button>
         </div>
       </div>
 
-      {/* Products List/Grid */}
-      {loading ? (
-        <SkeletonList items={5} />
-      ) : filteredProducts.length === 0 ? (
-        <div className="text-center py-12">
-          <Package className="mx-auto h-12 w-12 text-zinc-300" />
-          <h3 className="mt-4 text-lg font-medium text-zinc-900">No products yet</h3>
-          <p className="mt-2 text-sm text-zinc-500">Add your first product to get started</p>
-          <Button onClick={() => router.push("/account/products/new")} className="mt-4">
-            Add Product
-          </Button>
+      {/* Bulk actions bar */}
+      {selected.size > 0 && (
+        <div className="flex items-center gap-2 px-3 py-2 bg-zinc-900 text-white rounded-lg text-sm">
+          <span className="font-medium">{selected.size} selected</span>
+          <div className="ml-auto flex items-center gap-2">
+            <button onClick={bulkActivate} disabled={bulkLoading}
+              className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 rounded-md text-xs font-medium disabled:opacity-50">
+              {bulkLoading ? "..." : "Activate"}
+            </button>
+            <button onClick={bulkDeactivate} disabled={bulkLoading}
+              className="px-3 py-1 bg-zinc-600 hover:bg-zinc-500 rounded-md text-xs font-medium disabled:opacity-50">
+              Draft
+            </button>
+            <button onClick={bulkDelete} disabled={bulkLoading}
+              className="px-3 py-1 bg-red-600 hover:bg-red-500 rounded-md text-xs font-medium disabled:opacity-50">
+              Delete
+            </button>
+            <button onClick={() => setSelected(new Set())} className="text-zinc-400 hover:text-white text-xs">
+              Cancel
+            </button>
+          </div>
         </div>
-      ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      )}
+
+      {/* Empty state */}
+      {filteredProducts.length === 0 && (
+        <div className="text-center py-16">
+          {products.length === 0 ? (
+            <>
+              <Package className="mx-auto h-12 w-12 text-zinc-200" />
+              <h3 className="mt-4 font-semibold text-zinc-900">No products yet</h3>
+              <p className="mt-1 text-sm text-zinc-500 max-w-sm mx-auto">
+                Add your first product to start selling. You&apos;ll need a name, price, and at least one image.
+              </p>
+              <Button onClick={() => router.push("/account/products/new")} className="mt-5">
+                <Plus className="h-4 w-4 mr-1.5" />
+                Add Your First Product
+              </Button>
+              <div className="mt-6 flex items-center justify-center gap-6 text-xs text-zinc-400">
+                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Name &amp; price</span>
+                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Description</span>
+                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Image</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <Search className="mx-auto h-10 w-10 text-zinc-200" />
+              <h3 className="mt-3 font-medium text-zinc-900">No matching products</h3>
+              <p className="text-sm text-zinc-500 mt-1">Try different filters or search terms</p>
+              <button onClick={() => { setSearch(""); setStatusFilter("all"); setStockFilter("all"); setCategoryFilter(""); }}
+                className="mt-3 text-sm text-emerald-600 hover:text-emerald-700 font-medium">
+                Clear all filters
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Grid view */}
+      {filteredProducts.length > 0 && viewMode === "grid" && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {filteredProducts.map((product) => (
-            <div key={product.id} className="group relative rounded-xl border border-zinc-200 bg-white p-4 hover:shadow-md transition-shadow">
-              <div className="aspect-square bg-zinc-100 rounded-lg mb-3 overflow-hidden">
+            <div key={product.id} className="group relative bg-white rounded-xl border border-zinc-200 overflow-hidden hover:shadow-sm transition-shadow">
+              <div className="aspect-square bg-zinc-50">
                 {product.images?.[0] ? (
                   <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <Package className="h-8 w-8 text-zinc-300" />
+                    <Package className="h-8 w-8 text-zinc-200" />
                   </div>
                 )}
               </div>
-              <h3 className="font-medium text-zinc-900 truncate">{product.name}</h3>
-              <p className="text-sm font-bold text-emerald-600 mt-1">
-                {formatCurrency(product.sale_price ?? product.price)}
-              </p>
-              <p className="text-xs text-zinc-500 mt-1">{product.stock ?? 0} in stock</p>
-
-              {/* Actions */}
-              <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                <button
-                  onClick={() => router.push(`/account/products/${product.id}`)}
-                  className="p-1.5 bg-white rounded-lg shadow hover:bg-zinc-50"
-                >
-                  <Edit className="h-4 w-4 text-zinc-500" />
+              <div className="p-3">
+                <p className="text-sm font-medium text-zinc-900 truncate">{product.name}</p>
+                <p className="text-sm font-bold text-emerald-600 mt-0.5">
+                  {formatCurrency(product.sale_price ?? product.price)}
+                </p>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <StatusBadge active={product.is_active !== false} />
+                    <span className={cn("text-[10px]",
+                      (product.stock ?? 0) === 0 ? "text-red-400" :
+                      (product.stock ?? 0) <= (product.low_stock_threshold ?? 5) ? "text-amber-500" :
+                      "text-zinc-400"
+                    )}>
+                      {(product.stock ?? 0) === 0 ? "Out of stock" : `${product.stock ?? 0} in stock`}
+                    </span>
+                  </div>
+              </div>
+              <div className="absolute top-1.5 right-1.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button onClick={() => router.push(`/account/products/${product.id}`)}
+                  className="p-1.5 bg-white/90 backdrop-blur-sm rounded-lg shadow-sm hover:bg-white">
+                  <Edit className="h-3.5 w-3.5 text-zinc-600" />
                 </button>
-                <button
-                  onClick={() => handleDeleteProduct(product.id)}
-                  className="p-1.5 bg-white rounded-lg shadow hover:bg-red-50"
-                >
-                  <Trash2 className="h-4 w-4 text-red-500" />
+                <button onClick={() => handleDelete(product.id)}
+                  className="p-1.5 bg-white/90 backdrop-blur-sm rounded-lg shadow-sm hover:bg-white">
+                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
                 </button>
               </div>
             </div>
           ))}
         </div>
-      ) : (
-        <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
+      )}
+
+      {/* List view */}
+      {filteredProducts.length > 0 && viewMode === "list" && (
+        <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
           <table className="w-full">
-            <thead className="bg-zinc-50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">Product</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">Price</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">Stock</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-zinc-500 uppercase">Actions</th>
+            <thead>
+              <tr className="border-b border-zinc-100">
+                <th className="w-10 px-3 py-3">
+                  <input
+                    type="checkbox"
+                    checked={selected.size === filteredProducts.length && filteredProducts.length > 0}
+                    onChange={toggleSelectAll}
+                    className="rounded border-zinc-300"
+                  />
+                </th>
+                <th className="text-left px-3 py-3 text-[10px] font-semibold uppercase text-zinc-400">Product</th>
+                <th className="text-left px-3 py-3 text-[10px] font-semibold uppercase text-zinc-400 hidden sm:table-cell">Price</th>
+                <th className="text-left px-3 py-3 text-[10px] font-semibold uppercase text-zinc-400 hidden md:table-cell">Stock</th>
+                <th className="text-left px-3 py-3 text-[10px] font-semibold uppercase text-zinc-400 hidden md:table-cell">Status</th>
+                <th className="text-right px-3 py-3 text-[10px] font-semibold uppercase text-zinc-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-zinc-50">
               {filteredProducts.map((product) => (
-                <tr key={product.id} className="hover:bg-zinc-50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-zinc-100 rounded-lg overflow-hidden flex-shrink-0">
+                <tr key={product.id} className="hover:bg-zinc-50 transition-colors">
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(product.id)}
+                      onChange={() => toggleSelect(product.id)}
+                      className="rounded border-zinc-300"
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <Link href={`/account/products/${product.id}`} className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-zinc-50 rounded-lg overflow-hidden shrink-0">
                         {product.images?.[0] ? (
-                          <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover" />
+                          <img src={product.images[0]} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center">
-                            <Package className="h-4 w-4 text-zinc-300" />
+                            <Package className="h-4 w-4 text-zinc-200" />
                           </div>
                         )}
                       </div>
-                      <div>
-                        <p className="font-medium text-zinc-900">{product.name}</p>
-                        <p className="text-xs text-zinc-500">{product.category}</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-zinc-900 truncate">{product.name}</p>
+                        {product.category && (
+                          <p className="text-[11px] text-zinc-400 truncate">{product.category}</p>
+                        )}
                       </div>
-                    </div>
+                    </Link>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="font-medium text-zinc-900">{formatCurrency(product.sale_price ?? product.price)}</span>
+                  <td className="px-3 py-3 hidden sm:table-cell">
+                    <span className="text-sm font-medium text-zinc-900">{formatCurrency(product.sale_price ?? product.price)}</span>
                     {product.sale_price && (
-                      <span className="ml-2 text-xs text-zinc-400 line-through">{formatCurrency(product.price)}</span>
+                      <span className="ml-1.5 text-[11px] text-zinc-400 line-through">{formatCurrency(product.price)}</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-zinc-600">{product.stock ?? 0}</td>
-                  <td className="px-4 py-3">
-                    <span className={cn(
-                      "inline-flex items-center px-2 py-1 rounded-full text-xs font-medium",
-                      product.is_active !== false ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"
+                  <td className="px-3 py-3 hidden md:table-cell">
+                    <span className={cn("text-sm",
+                      (product.stock ?? 0) === 0 ? "text-red-500 font-medium" :
+                      (product.stock ?? 0) <= (product.low_stock_threshold ?? 5) ? "text-amber-600 font-medium" :
+                      "text-zinc-600"
                     )}>
-                      {product.is_active !== false ? "Active" : "Draft"}
+                      {product.stock ?? 0}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Link
-                        href={`/products/${product.id}`}
-                        target="_blank"
-                        className="p-2 hover:bg-zinc-100 rounded-lg"
-                      >
-                        <Eye className="h-4 w-4 text-zinc-400" />
+                  <td className="px-3 py-3 hidden md:table-cell">
+                    <StatusBadge active={product.is_active !== false} />
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    <div className="flex items-center justify-end gap-0.5">
+                      <Link href={`/products/${product.slug || product.id}`} target="_blank"
+                        className="p-1.5 hover:bg-zinc-100 rounded-lg">
+                        <Eye className="h-3.5 w-3.5 text-zinc-400" />
                       </Link>
-                      <button
-                        onClick={() => router.push(`/account/products/${product.id}`)}
-                        className="p-2 hover:bg-zinc-100 rounded-lg"
-                      >
-                        <Edit className="h-4 w-4 text-zinc-400" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteProduct(product.id)}
-                        className="p-2 hover:bg-red-50 rounded-lg"
-                      >
-                        <Trash2 className="h-4 w-4 text-red-400" />
+                      <Link href={`/account/products/${product.id}`}
+                        className="p-1.5 hover:bg-zinc-100 rounded-lg">
+                        <Edit className="h-3.5 w-3.5 text-zinc-400" />
+                      </Link>
+                      <button onClick={() => handleDelete(product.id)}
+                        className="p-1.5 hover:bg-red-50 rounded-lg">
+                        <Trash2 className="h-3.5 w-3.5 text-zinc-400 hover:text-red-500" />
                       </button>
                     </div>
                   </td>
@@ -229,5 +431,19 @@ export default function ProductsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function StatusBadge({ active }: { active: boolean }) {
+  return (
+    <span className={cn(
+      "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium",
+      active
+        ? "bg-emerald-50 text-emerald-700"
+        : "bg-zinc-100 text-zinc-500"
+    )}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-emerald-500" : "bg-zinc-300")} />
+      {active ? "Active" : "Draft"}
+    </span>
   );
 }

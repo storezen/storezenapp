@@ -32,6 +32,7 @@ export async function placeOrderController(req: Request, res: Response) {
       storeId: body.storeId,
       customerName: body.customerName,
       customerPhone: body.customerPhone,
+      customerEmail: body.customerEmail,
       customerCity: body.customerCity,
       customerAddress: body.customerAddress,
       items: body.items ?? [],

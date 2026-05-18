@@ -16,10 +16,22 @@ export async function createOrder(data: typeof ordersTable.$inferInsert) {
   return order;
 }
 
+// Normalize order status filter to handle both legacy and state machine values
+function normalizeStatusFilter(status: string): string[] {
+  const statusMap: Record<string, string[]> = {
+    new: ["new", "pending_confirmation"],
+    pending_confirmation: ["pending_confirmation", "new"],
+    created: ["created", "new"],
+  };
+  return statusMap[status] || [status];
+}
+
 export async function findOrdersByStore(storeId: string, filters: OrderFilters) {
   const page = filters.page ?? 1;
   const pageSize = Math.min(filters.pageSize ?? DEFAULT_PAGE_SIZE, 500);
   const offset = (page - 1) * pageSize;
+
+  const statusFilter = filters.status ? normalizeStatusFilter(filters.status) : undefined;
 
   return db
     .select()
@@ -27,7 +39,7 @@ export async function findOrdersByStore(storeId: string, filters: OrderFilters) 
     .where(
       and(
         eq(ordersTable.storeId, storeId),
-        filters.status ? eq(ordersTable.orderStatus, filters.status) : undefined,
+        statusFilter ? inArray(ordersTable.orderStatus, statusFilter) : undefined,
         filters.search
           ? or(
               ilike(ordersTable.customerName, `%${filters.search}%`),
@@ -77,8 +89,8 @@ export async function getOrderStats(storeId: string) {
     .select({
       totalOrders: sql<number>`count(*)::int`,
       totalRevenue: sql<string>`coalesce(sum(${ordersTable.total}), 0)::text`,
-      pendingOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} = 'new')::int`,
-      newOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} = 'new')::int`,
+      pendingOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} in ('new', 'pending_confirmation'))::int`,
+      newOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} in ('new', 'pending_confirmation'))::int`,
       confirmedOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} = 'confirmed')::int`,
       shippedOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} in ('shipped', 'out_for_delivery'))::int`,
       deliveredOrders: sql<number>`count(*) filter (where ${ordersTable.orderStatus} = 'delivered')::int`,
