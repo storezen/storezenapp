@@ -36,6 +36,7 @@ export async function findUserById(id: string) {
       plan: usersTable.plan,
       isActive: usersTable.isActive,
       storeId: storeUsersTable.storeId,
+      storeSlug: storesTable.slug,
     })
     .from(usersTable)
     .leftJoin(storeUsersTable, and(
@@ -43,6 +44,7 @@ export async function findUserById(id: string) {
       eq(storeUsersTable.role, "owner"),
       eq(storeUsersTable.status, "active"),
     ))
+    .leftJoin(storesTable, eq(storesTable.id, storeUsersTable.storeId))
     .where(eq(usersTable.id, id))
     .limit(1);
 

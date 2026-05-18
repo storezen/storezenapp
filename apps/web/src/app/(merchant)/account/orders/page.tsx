@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   ShoppingCart,
@@ -49,13 +49,15 @@ export default function OrdersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const toast = useToast();
 
+  const initialLoadRef = useRef(true);
+
   const fetchOrders = useCallback(() => {
     setRefreshing(true);
     authFetch("/orders")
       .then((r: unknown) => {
         const data = r as { orders?: Order[] };
         setOrders(data.orders ?? []);
-        if (data.orders?.length === 0) {
+        if (data.orders?.length === 0 && initialLoadRef.current) {
           toast.info("No orders yet");
         }
       })
@@ -66,6 +68,7 @@ export default function OrdersPage() {
       .finally(() => {
         setLoading(false);
         setRefreshing(false);
+        initialLoadRef.current = false;
       });
   }, [toast]);
 
@@ -73,7 +76,7 @@ export default function OrdersPage() {
     fetchOrders();
   }, [fetchOrders]);
 
-  // Auto-refresh every 30 seconds
+  // Auto-refresh every 30 seconds (silent, no toast)
   useEffect(() => {
     const interval = setInterval(fetchOrders, 30000);
     return () => clearInterval(interval);
