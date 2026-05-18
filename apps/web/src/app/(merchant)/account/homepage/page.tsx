@@ -80,11 +80,10 @@ export default function HomepageBuilderPage() {
   useEffect(() => {
     authFetch("/stores/my/pages")
       .then((data) => {
-        const d = data as { homeBlocks?: HomeBlock[] };
-        if (d.homeBlocks?.length) {
-          const c: HomePageContentV1 = { version: 1, blocks: d.homeBlocks };
-          setContent(c);
-          setDraftContent(c);
+        const d = data as { homePage?: HomePageContentV1 };
+        if (d.homePage?.blocks?.length) {
+          setContent(d.homePage);
+          setDraftContent(d.homePage);
         } else {
           const def = getDefaultHomepageContent();
           setContent(def);
