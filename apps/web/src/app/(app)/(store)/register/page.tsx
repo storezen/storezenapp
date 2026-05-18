@@ -25,7 +25,7 @@ export default function RegisterPage() {
       setLoading(true);
       setError("");
       await doRegister(name, email, password);
-      router.push("/setup/theme");
+      router.push("/setup/business");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {

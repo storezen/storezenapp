@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { HomePageView } from "@/components/home/HomePageView";
+import { ThemeInjector } from "@/components/ThemeInjector";
 import type { HomePageContentV1 } from "@/lib/cms/homepage-block-types";
 
 export default function CmsStorefrontPage({ params }: { params: { slug: string } }) {
   const [homePage, setHomePage] = useState<HomePageContentV1 | null>(null);
+  const [themeColors, setThemeColors] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -18,6 +20,9 @@ export default function CmsStorefrontPage({ params }: { params: { slug: string }
         const data = await res.json();
         if (data.homePage) {
           setHomePage(data.homePage as HomePageContentV1);
+        }
+        if (data.themeColors && typeof data.themeColors === "object") {
+          setThemeColors(data.themeColors as Record<string, string>);
         }
       } catch {
         setError(true);
@@ -47,5 +52,10 @@ export default function CmsStorefrontPage({ params }: { params: { slug: string }
     );
   }
 
-  return <HomePageView initialContent={homePage} />;
+  return (
+    <>
+      <ThemeInjector themeColors={themeColors} />
+      <HomePageView initialContent={homePage} />
+    </>
+  );
 }

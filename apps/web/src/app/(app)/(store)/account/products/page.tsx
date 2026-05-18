@@ -12,7 +12,6 @@ import {
   Eye,
   Grid,
   List,
-  CheckCircle2,
   Tag,
 } from "lucide-react";
 import { authFetch } from "@/lib/api";
@@ -21,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/notifications/toast-system";
 import { useConfirmModal } from "@/components/ui/notifications/modal-system";
+import { EmptyProducts } from "@/components/empty-states";
 import type { Product } from "@/types";
 
 type ViewMode = "grid" | "list";
@@ -262,24 +262,9 @@ export default function ProductsPage() {
 
       {/* Empty state */}
       {filteredProducts.length === 0 && (
-        <div className="text-center py-16">
+        <div className="text-center">
           {products.length === 0 ? (
-            <>
-              <Package className="mx-auto h-12 w-12 text-zinc-200" />
-              <h3 className="mt-4 font-semibold text-zinc-900">No products yet</h3>
-              <p className="mt-1 text-sm text-zinc-500 max-w-sm mx-auto">
-                Add your first product to start selling. You&apos;ll need a name, price, and at least one image.
-              </p>
-              <Button onClick={() => router.push("/account/products/new")} className="mt-5">
-                <Plus className="h-4 w-4 mr-1.5" />
-                Add Your First Product
-              </Button>
-              <div className="mt-6 flex items-center justify-center gap-6 text-xs text-zinc-400">
-                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Name &amp; price</span>
-                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Description</span>
-                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Image</span>
-              </div>
-            </>
+            <EmptyProducts />
           ) : (
             <>
               <Search className="mx-auto h-10 w-10 text-zinc-200" />

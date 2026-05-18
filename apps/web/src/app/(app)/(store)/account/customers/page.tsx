@@ -6,6 +6,7 @@ import { authFetch } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
+import { EmptyCustomers } from "@/components/empty-states";
 
 interface Customer {
   displayName: string;
@@ -75,13 +76,17 @@ export default function CustomersPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Users className="h-10 w-10 text-zinc-300 mb-3" />
-          <p className="text-sm font-medium text-zinc-500">No customers found</p>
-          <p className="text-xs text-zinc-400 mt-1">
-            {search ? "Try a different search" : "Customers appear after they place orders"}
-          </p>
-        </div>
+        customers.length === 0 ? (
+          <EmptyCustomers />
+        ) : (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <Users className="h-10 w-10 text-zinc-300 mb-3" />
+            <p className="text-sm font-medium text-zinc-500">No customers found</p>
+            <p className="text-xs text-zinc-400 mt-1">
+              Try a different search
+            </p>
+          </div>
+        )
       ) : (
         <div className="space-y-2">
           {filtered.map((c, i) => (

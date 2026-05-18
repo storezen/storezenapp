@@ -45,6 +45,7 @@ export default function AccountPage() {
   const { user, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [storeData, setStoreData] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [checklist, setChecklist] = useState<string[]>([]);
 
@@ -68,7 +69,7 @@ export default function AccountPage() {
       const redirected = sessionStorage.getItem("onboarding_redirected");
       if (!redirected) {
         sessionStorage.setItem("onboarding_redirected", "true");
-        router.push("/setup/theme");
+        router.push("/setup/business");
       }
     }
   }, [user, authLoading, router]);
@@ -78,9 +79,11 @@ export default function AccountPage() {
     Promise.all([
       authFetch("/orders").catch(() => ({ orders: [] })),
       authFetch("/products?stats=true").catch(() => ({ products: [] })),
-    ]).then(([o, p]) => {
+      authFetch("/stores/my").catch(() => null),
+    ]).then(([o, p, s]) => {
       setOrders((o as { orders?: Order[] }).orders ?? []);
       setProducts((p as { products?: Product[] }).products ?? []);
+      if (s) setStoreData(s as Record<string, unknown>);
     }).finally(() => setLoading(false));
   }, [user?.storeId]);
 
@@ -157,6 +160,24 @@ export default function AccountPage() {
   const checklistProgress = CHECKLIST.length > 0
     ? Math.round((checklist.length / CHECKLIST.length) * 100)
     : 100;
+
+  const themeColors = storeData?.themeColors as Record<string, unknown> | null;
+  const hasTheme = !!themeColors && (!!themeColors.primary || !!themeColors.accent);
+  const hasContact = !!storeData?.whatsappNumber;
+  const hasLogo = !!storeData?.logo;
+
+  const healthItems = [
+    { key: "products", label: "Has products", done: hasProducts, points: 20 },
+    { key: "orders", label: "Has orders", done: hasOrders, points: 20 },
+    { key: "theme", label: "Theme customized", done: hasTheme, points: 20 },
+    { key: "contact", label: "Contact info added", done: hasContact, points: 20 },
+    { key: "logo", label: "Logo uploaded", done: hasLogo, points: 20 },
+  ];
+
+  const healthScore = healthItems.reduce((s, i) => s + (i.done ? i.points : 0), 0);
+  const missingItems = healthItems.filter((i) => !i.done);
+  const healthColor = healthScore >= 80 ? "text-emerald-600" : healthScore >= 40 ? "text-amber-600" : "text-red-500";
+  const healthBarColor = healthScore >= 80 ? "bg-emerald-500" : healthScore >= 40 ? "bg-amber-500" : "bg-red-400";
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -318,6 +339,88 @@ export default function AccountPage() {
             value={String(totalCustomers)}
           />
         </div>
+      )}
+
+      {/* Store Health Score */}
+      {(hasProducts || hasOrders) && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-3">
+                  <h3 className="text-sm font-semibold text-zinc-900">Store Health</h3>
+                  <span className={cn("text-lg font-bold", healthColor)}>{healthScore}%</span>
+                </div>
+                <div className="h-1.5 bg-zinc-100 rounded-full overflow-hidden mb-3">
+                  <div
+                    className={cn("h-full rounded-full transition-all duration-500", healthBarColor)}
+                    style={{ width: `${healthScore}%` }}
+                  />
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {healthItems.map((item) => (
+                    <div key={item.key} className="flex flex-col items-center gap-1">
+                      <div
+                        className={cn(
+                          "h-6 w-6 rounded-full flex items-center justify-center",
+                          item.done ? "bg-emerald-100" : "bg-zinc-100"
+                        )}
+                      >
+                        {item.done ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Circle className="h-3.5 w-3.5 text-zinc-300" />
+                        )}
+                      </div>
+                      <span className={cn("text-[10px] text-center leading-tight", item.done ? "text-zinc-500" : "text-zinc-400")}>
+                        {item.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {missingItems.length > 0 && (
+              <div className="mt-3 pt-3 border-t border-zinc-100">
+                <p className="text-[11px] font-medium text-zinc-500 mb-1.5">Suggestions:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {!hasProducts && (
+                    <button
+                      onClick={() => router.push("/account/products/new")}
+                      className="text-[10px] px-2 py-1 rounded-md bg-zinc-100 text-zinc-600 hover:bg-zinc-200 transition-colors"
+                    >
+                      Add products
+                    </button>
+                  )}
+                  {!hasTheme && (
+                    <button
+                      onClick={() => router.push("/account/theme")}
+                      className="text-[10px] px-2 py-1 rounded-md bg-zinc-100 text-zinc-600 hover:bg-zinc-200 transition-colors"
+                    >
+                      Customize theme
+                    </button>
+                  )}
+                  {!hasContact && (
+                    <button
+                      onClick={() => router.push("/account/settings")}
+                      className="text-[10px] px-2 py-1 rounded-md bg-zinc-100 text-zinc-600 hover:bg-zinc-200 transition-colors"
+                    >
+                      Add contact info
+                    </button>
+                  )}
+                  {!hasLogo && (
+                    <button
+                      onClick={() => router.push("/account/settings")}
+                      className="text-[10px] px-2 py-1 rounded-md bg-zinc-100 text-zinc-600 hover:bg-zinc-200 transition-colors"
+                    >
+                      Upload logo
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Main Content Grid */}

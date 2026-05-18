@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/utils";
 import { SkeletonTable } from "@/components/ui/notifications/loading-states";
 import { useToast } from "@/components/ui/notifications/toast-system";
+import { EmptyOrders } from "@/components/empty-states";
 import type { Order } from "@/types";
 
 type StatusFilter = "all" | "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
@@ -160,13 +161,17 @@ export default function OrdersPage() {
       {loading ? (
         <SkeletonTable rows={5} />
       ) : filteredOrders.length === 0 ? (
-        <div className="text-center py-16 bg-white rounded-xl border border-zinc-200">
-          <ShoppingCart className="mx-auto h-10 w-10 text-zinc-300" />
-          <h3 className="mt-4 font-bold text-zinc-900">No orders found</h3>
-          <p className="text-sm text-zinc-500 mt-1">
-            {filter !== "all" || search ? "Try different filters" : "Orders will appear here"}
-          </p>
-        </div>
+        orders.length === 0 ? (
+          <EmptyOrders />
+        ) : (
+          <div className="text-center py-16 bg-white rounded-xl border border-zinc-200">
+            <ShoppingCart className="mx-auto h-10 w-10 text-zinc-300" />
+            <h3 className="mt-4 font-bold text-zinc-900">No orders found</h3>
+            <p className="text-sm text-zinc-500 mt-1">
+              Try different filters
+            </p>
+          </div>
+        )
       ) : (
         <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
           <table className="w-full">

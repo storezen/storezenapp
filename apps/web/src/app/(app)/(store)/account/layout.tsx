@@ -19,6 +19,7 @@ import {
   ChevronDown,
   Store,
   CreditCard,
+  Palette,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { authFetch } from "@/lib/api";
@@ -51,6 +52,7 @@ const navGroups: { title?: string; items: NavItem[] }[] = [
     title: "Channel",
     items: [
       { href: "/account/homepage", label: "Homepage", icon: Layout },
+      { href: "/account/theme", label: "Theme", icon: Palette },
     ],
   },
   {
