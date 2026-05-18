@@ -74,9 +74,8 @@ export async function getOrderByIdController(req: Request, res: Response) {
   try {
     if (!req.user?.storeId) return res.status(401).json({ error: "Unauthorized" });
     const orderId = toSingleParam(req.params.id);
-    const order = await findOrderById(orderId);
+    const order = await findOrderById(orderId, req.user.storeId);
     if (!order) return res.status(404).json({ error: "Order not found" });
-    if (order.storeId !== req.user.storeId) return res.status(403).json({ error: "Forbidden" });
     return res.json(order);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to fetch order";
@@ -201,9 +200,8 @@ export async function getOrderEventsController(req: Request, res: Response) {
     const orderId = toSingleParam(req.params.id);
 
     // Verify order belongs to store
-    const order = await findOrderById(orderId);
+    const order = await findOrderById(orderId, req.user.storeId);
     if (!order) return res.status(404).json({ error: "Order not found" });
-    if (order.storeId !== req.user.storeId) return res.status(403).json({ error: "Forbidden" });
 
     const events = await getOrderEventHistory(orderId);
     return res.json({ events });

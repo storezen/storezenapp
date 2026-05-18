@@ -257,16 +257,15 @@ export async function placeOrder(data: PlaceOrderInput) {
 }
 
 export async function updateStatus(id: string, status: string, storeId: string) {
-  const order = await findOrderById(id);
+  const order = await findOrderById(id, storeId);
   if (!order) throw new Error("NotFound");
-  if (order.storeId !== storeId) throw new Error("Forbidden");
   const fromStatus = order.orderStatus ?? "new";
   const allowed = ORDER_TRANSITIONS[fromStatus] ?? [];
   if (!allowed.includes(status) && fromStatus !== status) {
     throw new Error("InvalidStatusTransition");
   }
   const prevStatus = fromStatus;
-  const updated = await updateOrderStatus(id, status);
+  const updated = await updateOrderStatus(id, status, storeId);
   if (!updated) throw new Error("NotFound");
   await db.insert(orderStatusHistoryTable).values({
     orderId: updated.id,

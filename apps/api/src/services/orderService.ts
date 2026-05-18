@@ -257,11 +257,8 @@ export async function updateStatus(
   storeId: string
 ) {
   // Fetch current order
-  const order = await findOrderById(orderId);
+  const order = await findOrderById(orderId, storeId);
   if (!order) throw new Error("NotFound");
-
-  // Validate store ownership
-  if (order.storeId !== storeId) throw new Error("Forbidden");
 
   // Map legacy status if needed
   const targetState = mapLegacyStatus(newStatus);
@@ -275,7 +272,7 @@ export async function updateStatus(
   const prevStatus = order.orderStatus ?? "new";
 
   // Update status in database using the normalized state machine value
-  const updated = await updateOrderStatus(orderId, targetState);
+  const updated = await updateOrderStatus(orderId, targetState, storeId);
   if (!updated) throw new Error("NotFound");
 
   // Record status history

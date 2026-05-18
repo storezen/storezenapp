@@ -54,16 +54,22 @@ export async function findOrdersByStore(storeId: string, filters: OrderFilters) 
     .offset(offset);
 }
 
-export async function findOrderById(id: string) {
-  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, id)).limit(1);
+export async function findOrderById(id: string, storeId?: string) {
+  const where = storeId
+    ? and(eq(ordersTable.id, id), eq(ordersTable.storeId, storeId))
+    : eq(ordersTable.id, id);
+  const [order] = await db.select().from(ordersTable).where(where).limit(1);
   return order ?? null;
 }
 
-export async function updateOrderStatus(id: string, status: string) {
+export async function updateOrderStatus(id: string, status: string, storeId?: string) {
+  const where = storeId
+    ? and(eq(ordersTable.id, id), eq(ordersTable.storeId, storeId))
+    : eq(ordersTable.id, id);
   const [order] = await db
     .update(ordersTable)
     .set({ orderStatus: status })
-    .where(eq(ordersTable.id, id))
+    .where(where)
     .returning();
   return order ?? null;
 }
