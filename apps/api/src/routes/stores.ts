@@ -19,25 +19,25 @@ import {
 
 const router = Router();
 
-router.get("/stores/my", authenticate, getMyStoreController);
-router.put("/stores/my", authenticate, updateMyStoreController);
-router.patch("/stores/my", authenticate, updateMyStoreController);
-router.put("/stores/my/theme", authenticate, updateStoreThemeController);
-router.patch("/stores/my/theme", authenticate, updateStoreThemeController);
-router.put("/stores/my/pixel", authenticate, updateStorePixelController);
-router.patch("/stores/my/pixel", authenticate, updateStorePixelController);
-router.put("/stores/my/delivery", authenticate, updateStoreDeliveryController);
-router.patch("/stores/my/delivery", authenticate, updateStoreDeliveryController);
-router.put("/stores/my/payment", authenticate, updateStorePaymentController);
-router.patch("/stores/my/payment", authenticate, updateStorePaymentController);
-router.get("/stores/my/pages", authenticate, getMyStorePagesController);
-router.put("/stores/my/pages", authenticate, updateStorePagesController);
-router.get("/stores/my/stats", authenticate, getStoreStatsController);
-router.get("/stores/my/analytics", authenticate, getMyStoreAnalyticsController);
-router.get("/stores/my/campaigns", authenticate, getMyCampaignsController);
-router.post("/stores/my/campaigns", authenticate, createMyCampaignController);
-router.patch("/stores/my/campaigns/:id", authenticate, patchMyCampaignController);
-router.delete("/stores/my/campaigns/:id", authenticate, deleteMyCampaignController);
+router.get("/my", authenticate, getMyStoreController);
+router.put("/my", authenticate, updateMyStoreController);
+router.patch("/my", authenticate, updateMyStoreController);
+router.put("/my/theme", authenticate, updateStoreThemeController);
+router.patch("/my/theme", authenticate, updateStoreThemeController);
+router.put("/my/pixel", authenticate, updateStorePixelController);
+router.patch("/my/pixel", authenticate, updateStorePixelController);
+router.put("/my/delivery", authenticate, updateStoreDeliveryController);
+router.patch("/my/delivery", authenticate, updateStoreDeliveryController);
+router.put("/my/payment", authenticate, updateStorePaymentController);
+router.patch("/my/payment", authenticate, updateStorePaymentController);
+router.get("/my/pages", authenticate, getMyStorePagesController);
+router.put("/my/pages", authenticate, updateStorePagesController);
+router.get("/my/stats", authenticate, getStoreStatsController);
+router.get("/my/analytics", authenticate, getMyStoreAnalyticsController);
+router.get("/my/campaigns", authenticate, getMyCampaignsController);
+router.post("/my/campaigns", authenticate, createMyCampaignController);
+router.patch("/my/campaigns/:id", authenticate, patchMyCampaignController);
+router.delete("/my/campaigns/:id", authenticate, deleteMyCampaignController);
 
 export default router;
 
