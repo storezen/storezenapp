@@ -56,14 +56,12 @@ export async function runMigrations(): Promise<void> {
   `);
 
   const rows = await db.execute(
-    sql`SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at DESC LIMIT 1`
+    sql`SELECT hash FROM drizzle.__drizzle_migrations`
   );
-  const rawRows = rows as unknown as { rows: { created_at: number }[] };
-  const lastAppliedAt = Number(rawRows?.rows?.[0]?.created_at ?? 0);
+  const rawRows = rows as unknown as { rows: { hash: string }[] };
+  const appliedHashes = new Set(rawRows?.rows?.map(r => r.hash) ?? []);
 
   for (const entry of journal.entries) {
-    if (entry.when <= lastAppliedAt) continue;
-
     const sqlPath = path.resolve(migrationsFolder, `${entry.tag}.sql`);
     if (!existsSync(sqlPath)) {
       logger.warn({ tag: entry.tag }, "Migration SQL file not found — skipping");
@@ -72,6 +70,8 @@ export async function runMigrations(): Promise<void> {
 
     const content = readFileSync(sqlPath, "utf-8");
     const hash = createHash("sha256").update(content).digest("hex");
+
+    if (appliedHashes.has(hash)) continue;
 
     const parts = content
       .split(/--->?\s+statement-breakpoint/)
