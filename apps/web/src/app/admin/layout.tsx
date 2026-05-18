@@ -46,7 +46,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) router.push("/login");
+    if (!loading && !user) router.push("/admin/login");
+    if (!loading && user && user.plan !== "admin") router.push("/account");
   }, [user, loading, router]);
 
   function handleLogout() {

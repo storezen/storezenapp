@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const data = res as { token: string; refreshToken: string; user: User };
     if (data.token && data.refreshToken) setTokens(data.token, data.refreshToken);
     if (data.user) setUser(data.user);
+    return data.user;
   }
 
   async function register(name: string, email: string, password: string) {
