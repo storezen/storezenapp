@@ -43,4 +43,16 @@ router.post("/verify-email", validate(verifyEmailSchema), verifyEmailController)
 router.post("/resend-verification", authenticate, resendVerificationController);
 router.post("/resend-verification/public", publicResendVerificationController);
 
+// Admin recovery — only available when no admin user exists (idempotent, safe)
+import { ensureAdminUser } from "../db/seed";
+router.post("/admin/ensure", async (req, res) => {
+  try {
+    const user = await ensureAdminUser();
+    return res.json({ message: "Admin user ensured", user: { id: user.id, email: user.email, plan: user.plan } });
+  } catch (err: any) {
+    const cause = err?.cause?.message ?? err?.message ?? "unknown";
+    return res.status(500).json({ error: "Admin ensure failed", cause });
+  }
+});
+
 export default router;

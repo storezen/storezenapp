@@ -66,8 +66,10 @@ export async function loginController(req: Request, res: Response) {
     }).catch(() => {});
 
     return res.json(result);
-  } catch (error) {
+  } catch (error: any) {
+    const cause = error?.cause?.message ?? "";
     const msg = error instanceof Error ? error.message : "Login failed";
+    logger.error({ err: msg, cause, jti: (error as any)?.query?.slice(0, 60) }, "Login failed");
     if (msg === "Invalid email or password") {
       const email = req.body.email?.toLowerCase() ?? "unknown";
       const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
@@ -98,8 +100,10 @@ export async function adminLoginController(req: Request, res: Response) {
     await clearAttempts(bfKey);
     setAuthCookies(res, result);
     return res.json(result);
-  } catch (error) {
+  } catch (error: any) {
+    const cause = error?.cause?.message ?? "";
     const msg = error instanceof Error ? error.message : "Admin login failed";
+    logger.error({ err: msg, cause, query: (error as any)?.query?.slice(0, 60) }, "Admin login failed");
     if (msg === "Invalid email or password") {
       const email = req.body.email?.toLowerCase() ?? "unknown";
       const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";

@@ -72,23 +72,26 @@ async function start() {
   try {
     await runMigrations();
     logger.info("Drizzle migrations completed");
-  } catch (err) {
-    logger.warn({ err }, "Drizzle migrations failed - continuing anyway");
+  } catch (err: any) {
+    const cause = err?.cause?.message ?? err?.message ?? "";
+    logger.warn({ err: cause }, "Drizzle migrations failed - continuing anyway");
   }
 
   // Always ensure admin user exists on every startup (idempotent)
   try {
     await ensureAdminUser();
     logger.info("Admin user verified");
-  } catch (err) {
-    logger.warn({ err }, "Admin user check failed - continuing anyway");
+  } catch (err: any) {
+    const cause = err?.cause?.message ?? err?.message ?? "";
+    logger.warn({ err: cause }, "Admin user check failed - continuing anyway");
   }
 
   // Seed demo data only when store count is 0
   try {
     await seedDatabase();
-  } catch (err) {
-    logger.warn({ err }, "Seed failed - continuing anyway");
+  } catch (err: any) {
+    const cause = err?.cause?.message ?? err?.message ?? "";
+    logger.warn({ err: cause }, "Seed failed - continuing anyway");
   }
 }
 

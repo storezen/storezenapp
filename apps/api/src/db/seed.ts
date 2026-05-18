@@ -47,30 +47,46 @@ export async function ensureAdminUser() {
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
 
   // Check if admin exists
-  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
-  if (existing) {
-    // Update password to ensure it matches env
-    const [{ password: storedPw }] = await db
-      .select({ password: usersTable.password })
-      .from(usersTable)
-      .where(eq(usersTable.email, email))
-      .limit(1);
+  let existing: any;
+  try {
+    [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  } catch (queryErr: any) {
+    const cause = queryErr?.cause?.message ?? queryErr?.message ?? "unknown";
+    logger.error({ err: cause, email }, "ensureAdminUser: SELECT failed — users table may not exist");
+    throw queryErr;
+  }
 
-    const match = await bcrypt.compare(password, storedPw);
-    if (!match) {
-      await db.update(usersTable).set({ password: hashed, plan: "admin" }).where(eq(usersTable.email, email));
-      logger.info({ email }, "Admin password updated");
+  if (existing) {
+    try {
+      const [{ password: storedPw }] = await db
+        .select({ password: usersTable.password })
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+
+      const match = await bcrypt.compare(password, storedPw);
+      if (!match) {
+        await db.update(usersTable).set({ password: hashed, plan: "admin" }).where(eq(usersTable.email, email));
+        logger.info({ email }, "Admin password updated");
+      }
+    } catch (updateErr: any) {
+      logger.error({ err: updateErr?.cause?.message ?? updateErr?.message, email }, "ensureAdminUser: update failed");
+      throw updateErr;
     }
     return existing;
   }
 
-  const [user] = await db
-    .insert(usersTable)
-    .values({ name, email, password: hashed, plan: "admin" })
-    .returning();
-
-  logger.info({ email }, "Admin user created");
-  return user;
+  try {
+    const [user] = await db
+      .insert(usersTable)
+      .values({ name, email, password: hashed, plan: "admin" })
+      .returning();
+    logger.info({ email }, "Admin user created");
+    return user;
+  } catch (insertErr: any) {
+    logger.error({ err: insertErr?.cause?.message ?? insertErr?.message, email }, "ensureAdminUser: insert failed");
+    throw insertErr;
+  }
 }
 
 /** Creates a demo store with products for testing */

@@ -7,6 +7,8 @@
   - `pnpm db:seed` — seed after fresh migration
 - **Build**: `pnpm build:web` (web only) or `pnpm build` (full monorepo)
 - **Dev**: `pnpm dev:web` (port 3001) or `pnpm dev:all` (api + web parallel)
+- **Database diagnostics**: `GET /api/health/db` — shows tables, columns, migrations, admin status
+- **Admin recovery**: `POST /api/auth/admin/ensure` — re-runs `ensureAdminUser()` (safe, idempotent)
 
 ## Auth & Role Flow
 - **Admin login**: `POST /auth/admin/login` → `setTokens(res.token, res.refreshToken)` (localStorage) + `setCookie("admin_token", res.token)` (for middleware)
