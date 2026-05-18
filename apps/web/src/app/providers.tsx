@@ -7,6 +7,7 @@ import { CartProvider } from "@/hooks/use-cart";
 import { NotificationProvider } from "@/components/ui/notifications/toast-system";
 import { ModalProvider } from "@/components/ui/notifications/modal-system";
 import { LoadingProvider } from "@/components/ui/notifications/loading-states";
+import { ThemeProvider } from "@/hooks/use-theme";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CartProvider>
+          <ThemeProvider>
           <NotificationProvider>
             <ModalProvider>
               <LoadingProvider>
@@ -27,6 +29,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               </LoadingProvider>
             </ModalProvider>
           </NotificationProvider>
+          </ThemeProvider>
         </CartProvider>
       </AuthProvider>
     </QueryClientProvider>

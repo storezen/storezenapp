@@ -1,8 +1,26 @@
-import bcrypt from "bcrypt";
-import { eq, sql } from "drizzle-orm";
-import { randomUUID } from "node:crypto";
-import { logger } from "../lib/logger";
-import { db, pool, productsTable, storesTable, usersTable } from "./index";
+import path from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+
+// Load .env manually before static imports
+const envPath = path.resolve(process.cwd(), ".env");
+if (existsSync(envPath)) {
+  const envContent = readFileSync(envPath, "utf-8");
+  for (const line of envContent.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+    if (!process.env[key]) process.env[key] = val;
+  }
+}
+
+const bcrypt = await import("bcrypt").then((m) => m.default);
+const { eq, sql } = await import("drizzle-orm");
+const { randomUUID } = await import("node:crypto");
+const { logger } = await import("../lib/logger");
+const { db, pool, productsTable, storesTable, usersTable } = await import("./index");
 
 const SALT_ROUNDS = 10;
 
@@ -28,142 +46,103 @@ export async function ensureAdminUser() {
 
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
 
+  // Check if admin exists
   const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
   if (existing) {
-    await db.update(usersTable).set({ password: hashed, plan: "admin", isActive: true }).where(eq(usersTable.id, existing.id));
-    logger.info({ email }, "Updated admin user password/plan");
+    // Update password to ensure it matches env
+    const [{ password: storedPw }] = await db
+      .select({ password: usersTable.password })
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+
+    const match = await bcrypt.compare(password, storedPw);
+    if (!match) {
+      await db.update(usersTable).set({ password: hashed, plan: "admin" }).where(eq(usersTable.email, email));
+      logger.info({ email }, "Admin password updated");
+    }
     return existing;
   }
 
-  const [created] = await db
+  const [user] = await db
     .insert(usersTable)
-    .values({
-      name,
-      email,
-      password: hashed,
-      plan: "admin",
-      isActive: true,
-    })
+    .values({ name, email, password: hashed, plan: "admin" })
     .returning();
-  logger.info({ email: created.email }, "Created admin user");
-  return created;
+
+  logger.info({ email }, "Admin user created");
+  return user;
 }
 
-/** If there are no stores at all, create Demo Store (slug `demo`) owned by the admin user. */
-async function ensureDemoStore(adminUserId: string) {
-  const baseSlug = "demo";
-  const [existingDemo] = await db.select().from(storesTable).where(eq(storesTable.slug, baseSlug)).limit(1);
-  if (existingDemo) return existingDemo;
+/** Creates a demo store with products for testing */
+export async function seedDemoStore(storeName = "Demo Store") {
+  const storeSlug = slugify(storeName);
 
-  if ((await countStores()) > 0) {
-    return null;
-  }
-
+  // Create store
   const [store] = await db
     .insert(storesTable)
-    .values({
-      id: randomUUID(),
-      userId: adminUserId,
-      name: "Demo Store",
-      slug: baseSlug,
-      isActive: true,
-    })
+    .values({ id: randomUUID(), userId: "seed", name: storeName, slug: storeSlug })
+    .onConflictDoNothing()
     .returning();
-  logger.info({ slug: store.slug }, "Created demo store");
-  return store;
-}
 
-async function ensureDemoProducts(storeId: string) {
-  const [existing] = await db
-    .select({ id: productsTable.id })
-    .from(productsTable)
-    .where(eq(productsTable.storeId, storeId))
-    .limit(1);
-  if (existing) return;
-
-  const demoProducts = [
-    {
-      id: randomUUID(),
-      storeId,
-      name: "Classic Cotton T-Shirt",
-      slug: slugify("Classic Cotton T-Shirt"),
-      description: "Breathable cotton t-shirt for everyday wear.",
-      price: "2499",
-      salePrice: "1999",
-      stock: 50,
-      category: "Clothing",
-      images: ["https://placehold.co/600x600?text=T-Shirt"],
-      isActive: true,
-    },
-    {
-      id: randomUUID(),
-      storeId,
-      name: "Sport Running Shoes",
-      slug: slugify("Sport Running Shoes"),
-      description: "Lightweight comfort shoes for daily jogging.",
-      price: "7999",
-      salePrice: "6999",
-      stock: 25,
-      category: "Footwear",
-      images: ["https://placehold.co/600x600?text=Shoes"],
-      isActive: true,
-    },
-    {
-      id: randomUUID(),
-      storeId,
-      name: "Minimal Leather Wallet",
-      slug: slugify("Minimal Leather Wallet"),
-      description: "Slim wallet with premium stitching.",
-      price: "2999",
-      salePrice: null,
-      stock: 40,
-      category: "Accessories",
-      images: ["https://placehold.co/600x600?text=Wallet"],
-      isActive: true,
-    },
-  ];
-
-  await db.insert(productsTable).values(demoProducts);
-  logger.info({ storeId, count: demoProducts.length }, "Seeded demo products");
-}
-
-/**
- * Idempotent seed: admin user (if missing), demo store (if no stores), sample products (if store empty).
- * When `users` is empty, runs full bootstrap (Railway fresh DB).
- */
-export async function seedDatabase(): Promise<void> {
-  const admin = await ensureAdminUser();
-  if (!admin) {
-    logger.warn("Could not resolve admin user; skipping demo store seed");
+  if (!store) {
+    logger.warn("Demo store already exists, skipping");
     return;
   }
 
-  const store = await ensureDemoStore(admin.id);
-  if (store) {
-    await ensureDemoProducts(store.id);
+  // Create sample products
+  const products = [
+    { name: "Classic T-Shirt", price: 2499, stock: 50, category: "Apparel" },
+    { name: "Wireless Earbuds", price: 4999, stock: 30, category: "Electronics" },
+    { name: "Leather Wallet", price: 1999, stock: 100, category: "Accessories" },
+    { name: "Canvas Sneakers", price: 5999, stock: 40, category: "Footwear" },
+    { name: "Stainless Bottle", price: 1499, stock: 75, category: "Home & Living" },
+    { name: "Desk Lamp", price: 3499, stock: 25, category: "Home & Living" },
+    { name: "Yoga Mat", price: 2999, stock: 60, category: "Sports" },
+    { name: "Notebook Set", price: 899, stock: 200, category: "Stationery" },
+    { name: "Phone Case", price: 1299, stock: 150, category: "Accessories" },
+    { name: "Ceramic Mug", price: 1199, stock: 80, category: "Home & Living" },
+  ];
+
+  for (const p of products) {
+    await db.insert(productsTable).values({
+      id: randomUUID(),
+      storeId: store.id,
+      name: p.name,
+      slug: slugify(p.name) + "-" + Date.now().toString().slice(-6),
+      price: String(p.price),
+      stock: p.stock,
+      category: p.category,
+      images: [],
+      isActive: true,
+    });
   }
 
-  logger.info("Seed step completed");
+  logger.info({ store: storeSlug, products: products.length }, "Demo store seeded");
 }
 
-/** CLI: `pnpm run db:seed` */
-async function runCli() {
-  try {
-    await seedDatabase();
-  } finally {
-    await pool.end();
+/** CLI runner */
+async function main() {
+  const existing = await countStores();
+  if (existing > 0) {
+    logger.warn({ stores: existing }, "Database already has data. Skipping seed.");
+    logger.info("Use db:seed:reset to wipe and reseed (if available).");
+    return;
   }
+
+  await ensureAdminUser();
+  await seedDemoStore();
+
+  logger.info("Seed complete");
 }
 
-const isSeedCli =
-  typeof process.argv[1] === "string" &&
-  (process.argv[1].includes("seed") || process.argv[1].endsWith("seed.ts"));
-
-if (isSeedCli && !process.argv[1].includes("seed-admin")) {
-  runCli()
+// Run as CLI
+const isCli = process.argv[1]?.includes("seed.ts");
+if (isCli) {
+  main()
+    .then(() => pool.end())
     .then(() => process.exit(0))
-    .catch((error) => {
-      console.error("Seed failed:", error);
+    .catch((err) => {
+      console.error(err);
       process.exit(1);
     });
 }

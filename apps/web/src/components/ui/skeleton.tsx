@@ -10,7 +10,7 @@ export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded-xl bg-gradient-to-r from-zinc-100 via-zinc-50 to-zinc-100 bg-[length:400%_100%]",
+        "animate-pulse rounded-xl bg-gradient-to-r from-zinc-100 via-zinc-50 to-zinc-100 bg-[length:400%_100%] dark:from-zinc-800 dark:via-zinc-700 dark:to-zinc-800",
         className,
       )}
     />

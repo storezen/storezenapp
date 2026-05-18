@@ -133,7 +133,7 @@ export function Skeleton({
   return (
     <div
       className={cn(
-        "animate-pulse rounded-lg bg-zinc-100",
+        "animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800",
         className
       )}
       {...props}
@@ -144,7 +144,7 @@ export function Skeleton({
 // Skeleton components for common patterns
 export function SkeletonCard() {
   return (
-    <div className="bg-white rounded-xl border border-zinc-200 p-6">
+    <div className="bg-white rounded-xl border border-zinc-200 p-6 dark:bg-zinc-900/60 dark:border-zinc-800">
       <div className="flex items-center gap-4">
         <Skeleton className="w-12 h-12 rounded-full" />
         <div className="flex-1 space-y-2">
@@ -158,11 +158,11 @@ export function SkeletonCard() {
 
 export function SkeletonTable({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
-      <div className="border-b border-zinc-100 p-4">
+    <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden dark:bg-zinc-900/60 dark:border-zinc-800">
+      <div className="border-b border-zinc-100 p-4 dark:border-zinc-800">
         <Skeleton className="h-4 w-32" />
       </div>
-      <div className="divide-y divide-zinc-100">
+      <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="flex items-center gap-4 p-4">
             <Skeleton className="w-10 h-10 rounded-lg" />
@@ -182,7 +182,7 @@ export function SkeletonList({ items = 5 }: { items?: number }) {
   return (
     <div className="space-y-3">
       {Array.from({ length: items }).map((_, i) => (
-        <div key={i} className="bg-white rounded-xl border border-zinc-200 p-4">
+        <div key={i} className="bg-white rounded-xl border border-zinc-200 p-4 dark:bg-zinc-900/60 dark:border-zinc-800">
           <div className="flex items-center gap-3">
             <Skeleton className="w-10 h-10 rounded-lg" />
             <div className="flex-1">
@@ -200,7 +200,7 @@ export function SkeletonGrid({ items = 8, columns = 4 }: { items?: number; colum
   return (
     <div className={`grid grid-cols-${columns} gap-4`}>
       {Array.from({ length: items }).map((_, i) => (
-        <div key={i} className="bg-white rounded-xl border border-zinc-200 p-4">
+        <div key={i} className="bg-white rounded-xl border border-zinc-200 p-4 dark:bg-zinc-900/60 dark:border-zinc-800">
           <Skeleton className="w-full aspect-square rounded-lg mb-3" />
           <Skeleton className="h-4 w-3/4 mb-2" />
           <Skeleton className="h-3 w-1/2" />

@@ -14,9 +14,9 @@ const buttonVariants = cva(
         primary:
           "bg-zinc-900 text-white shadow-lg shadow-zinc-900/15 hover:bg-zinc-800 hover:shadow-xl hover:shadow-zinc-900/20 hover:-translate-y-px active:translate-y-0",
         secondary:
-          "border-2 border-zinc-200 bg-white text-zinc-900 shadow-sm hover:border-zinc-300 hover:bg-zinc-50 hover:-translate-y-px hover:shadow-md active:translate-y-0",
+          "border-2 border-zinc-200 bg-white text-zinc-900 shadow-sm hover:border-zinc-300 hover:bg-zinc-50 hover:-translate-y-px hover:shadow-md active:translate-y-0 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-700",
         ghost:
-          "bg-transparent text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200",
+          "bg-transparent text-zinc-700 hover:bg-zinc-100 active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700",
         outline:
           "border-2 border-zinc-900 bg-transparent text-zinc-900 hover:bg-zinc-900 hover:text-white active:scale-[0.97]",
         accent:

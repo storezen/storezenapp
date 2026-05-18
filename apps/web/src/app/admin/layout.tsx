@@ -14,6 +14,8 @@ import {
   Menu,
   X,
   Zap,
+  Sun,
+  Moon,
   Package,
   Settings,
   Layout,
@@ -28,6 +30,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/hooks/use-theme";
 import { AdminUIProvider, useAdminUI } from "@/contexts/AdminUIContext";
 import { GlobalLoadingOverlay } from "@/components/ui/notifications/loading-states";
 import { cn } from "@/lib/utils";
@@ -95,7 +98,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, [pathname]);
 
-    function handleLogout() {
+    function ThemeToggleButton() {
+    const { theme, toggleTheme } = useTheme();
+    return (
+      <button
+        onClick={toggleTheme}
+        className="p-1.5 hover:bg-zinc-800 rounded-lg transition-colors"
+        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {theme === "dark" ? <Sun className="h-5 w-5 text-zinc-400" /> : <Moon className="h-5 w-5 text-zinc-400" />}
+      </button>
+    );
+  }
+
+  function handleLogout() {
     logout();
     document.cookie = "admin_token=; path=/; max-age=0";
     router.push("/");
@@ -361,6 +377,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* Theme Toggle */}
+            <ThemeToggleButton />
             {/* Notifications */}
             <button className="relative p-1.5 hover:bg-zinc-800 rounded-lg transition-colors">
               <Bell className="h-5 w-5 text-zinc-400" />

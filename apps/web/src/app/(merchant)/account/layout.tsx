@@ -25,8 +25,11 @@ import {
   Circle,
   CheckCircle2,
   Sparkles,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/hooks/use-theme";
 import { authFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -119,6 +122,19 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   function isActive(href: string, exact?: boolean) {
     if (exact) return pathname === href;
     return pathname.startsWith(href);
+  }
+
+  function ThemeToggleBtn() {
+    const { theme, toggleTheme } = useTheme();
+    return (
+      <button
+        onClick={toggleTheme}
+        className="p-1.5 hover:bg-zinc-100 rounded-lg transition-colors"
+        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {theme === "dark" ? <Sun className="h-4 w-4 text-zinc-500" /> : <Moon className="h-4 w-4 text-zinc-500" />}
+      </button>
+    );
   }
 
   const hasProducts = productCount !== null && productCount > 0;
@@ -325,7 +341,8 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
               View My Store
             </Link>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <ThemeToggleBtn />
             <span className="text-xs text-zinc-400 hidden sm:block">{user.email}</span>
             <button
               onClick={handleLogout}
