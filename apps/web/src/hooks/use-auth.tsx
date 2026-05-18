@@ -38,12 +38,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Listen for forced logout (session expiry from api.ts)
+  // Listen for forced logout/relogin (session expiry from api.ts)
   useEffect(() => {
-    const handler = () => { clearTokens(); setUser(null); setLoading(false); };
-    window.addEventListener("auth:logout", handler);
-    return () => window.removeEventListener("auth:logout", handler);
-  }, []);
+    const doLogout = () => { clearTokens(); setUser(null); setLoading(false); };
+    const doLogin = () => { setLoading(true); fetchUser(); };
+    window.addEventListener("auth:logout", doLogout);
+    window.addEventListener("auth:login", doLogin);
+    return () => {
+      window.removeEventListener("auth:logout", doLogout);
+      window.removeEventListener("auth:login", doLogin);
+    };
+  }, [fetchUser]);
 
   useEffect(() => { fetchUser(); }, [fetchUser]);
 

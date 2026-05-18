@@ -40,6 +40,9 @@ function getRefreshToken() {
 function setTokens(token: string, refreshToken: string) {
   localStorage.setItem("token", token);
   localStorage.setItem("refreshToken", refreshToken);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("auth:login"));
+  }
 }
 
 function clearTokens() {
