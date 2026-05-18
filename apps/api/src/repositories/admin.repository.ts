@@ -1,5 +1,5 @@
-import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
-import { db, ordersTable, platformSettingsTable, storesTable, usersTable } from "../db";
+import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { db, ordersTable, platformSettingsTable, storesTable, usersTable, subscriptionsTable } from "../db";
 
 type ListFilters = {
   page?: number;
@@ -178,6 +178,81 @@ export async function getPlatformSettings() {
   if (settings) return settings;
   const [created] = await db.insert(platformSettingsTable).values({}).returning();
   return created;
+}
+
+export async function getUserDetail(userId: string) {
+  const user = await findUserById(userId);
+  if (!user) return null;
+
+  const stores = await db
+    .select({
+      id: storesTable.id,
+      name: storesTable.name,
+      slug: storesTable.slug,
+      isActive: storesTable.isActive,
+      createdAt: storesTable.createdAt,
+    })
+    .from(storesTable)
+    .where(eq(storesTable.userId, userId))
+    .orderBy(desc(storesTable.createdAt));
+
+  const storeIds = stores.map((s) => s.id);
+
+  let orderCount = 0;
+  let totalRevenue = 0;
+  if (storeIds.length > 0) {
+    const [orderAgg] = await db
+      .select({
+        count: sql<number>`count(*)::int`,
+        revenue: sql<string>`coalesce(sum(${ordersTable.total}), 0)::text`,
+      })
+      .from(ordersTable)
+      .where(inArray(ordersTable.storeId, storeIds));
+    orderCount = orderAgg?.count ?? 0;
+    totalRevenue = Number(orderAgg?.revenue ?? 0);
+  }
+
+  return {
+    ...user,
+    stores,
+    orderCount,
+    totalRevenue,
+  };
+}
+
+export async function bulkToggleStores(storeIds: string[]) {
+  const stores = await db
+    .select({ id: storesTable.id, isActive: storesTable.isActive })
+    .from(storesTable)
+    .where(inArray(storesTable.id, storeIds));
+
+  const updated = await Promise.all(
+    stores.map((store) =>
+      db
+        .update(storesTable)
+        .set({ isActive: !store.isActive })
+        .where(eq(storesTable.id, store.id))
+        .returning({ id: storesTable.id, isActive: storesTable.isActive }),
+    ),
+  );
+  return updated.flat();
+}
+
+export async function bulkUpdateStorePlans(storeIds: string[], plan: string) {
+  const stores = await db
+    .select({ id: storesTable.id, userId: storesTable.userId })
+    .from(storesTable)
+    .where(inArray(storesTable.id, storeIds));
+
+  const updated = await Promise.all(
+    stores.map((store) =>
+      db.update(usersTable).set({ plan }).where(eq(usersTable.id, store.userId)).returning({
+        id: usersTable.id,
+        plan: usersTable.plan,
+      }),
+    ),
+  );
+  return updated.flat();
 }
 
 export async function updatePlatformSettings(input: { maintenanceMode?: boolean; settings?: Record<string, unknown> }) {

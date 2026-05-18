@@ -11,10 +11,14 @@ import {
   requestPasswordReset,
   resetPassword,
   updateProfile,
+  verifyEmail,
+  resendVerificationEmail,
+  sendVerificationEmail,
 } from "../services/auth.service";
 import { recordFailedAttempt, clearAttempts, isBlocked } from "../services/brute-force.service";
 import { blacklistToken } from "../services/jwt-blacklist.service";
 import { tokenCookie, refreshCookie, clearAuthCookies, REFRESH_COOKIE } from "../lib/cookies";
+import { sendLoginAlertEmail } from "../lib/email";
 import { logger } from "../lib/logger";
 
 function setAuthCookies(res: Response, result: { token: string; refreshToken: string }) {
@@ -53,6 +57,14 @@ export async function loginController(req: Request, res: Response) {
     const result = await login(email.toLowerCase(), password);
     await clearAttempts(bfKey);
     setAuthCookies(res, result);
+
+    // Send login alert (non-blocking)
+    sendLoginAlertEmail(email.toLowerCase(), {
+      ip,
+      time: new Date().toISOString(),
+      storeName: (result.user as any)?.storeName,
+    }).catch(() => {});
+
     return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Login failed";
@@ -62,6 +74,9 @@ export async function loginController(req: Request, res: Response) {
       const bfKey = `login:${email}:${ip}`;
       recordFailedAttempt(bfKey).catch(() => {});
       return res.status(401).json({ error: msg });
+    }
+    if (msg === "Email not verified") {
+      return res.status(403).json({ error: msg, needsVerification: true });
     }
     return res.status(500).json({ error: msg });
   }
@@ -199,6 +214,60 @@ export async function changePasswordController(req: Request, res: Response) {
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to change password";
     if (msg === "Current password is incorrect") return res.status(400).json({ error: msg });
+    return res.status(500).json({ error: msg });
+  }
+}
+
+export async function verifyEmailController(req: Request, res: Response) {
+  try {
+    const { token } = req.body;
+    if (!token || typeof token !== "string" || token.length < 16) {
+      return res.status(400).json({ error: "Invalid verification token" });
+    }
+    const result = await verifyEmail(token);
+    return res.json(result);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Failed to verify email";
+    if (msg.includes("Invalid or expired")) return res.status(400).json({ error: msg });
+    return res.status(500).json({ error: msg });
+  }
+}
+
+export async function resendVerificationController(req: Request, res: Response) {
+  try {
+    if (!req.user?.id) return res.status(401).json({ error: "Unauthorized" });
+    const result = await resendVerificationEmail(req.user.id);
+    return res.json(result);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Failed to resend verification email";
+    if (msg === "Email already verified") return res.status(400).json({ error: msg });
+    return res.status(500).json({ error: msg });
+  }
+}
+
+export async function publicResendVerificationController(req: Request, res: Response) {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: "Email is required" });
+
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email.toLowerCase()))
+      .limit(1);
+
+    if (!user) {
+      return res.json({ message: "If the email exists, a verification link has been sent" });
+    }
+
+    if (user.emailVerified) {
+      return res.json({ message: "Email already verified" });
+    }
+
+    const result = await sendVerificationEmail(user.id, user.email);
+    return res.json({ message: "If the email exists, a verification link has been sent" });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Failed to resend verification email";
     return res.status(500).json({ error: msg });
   }
 }

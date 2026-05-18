@@ -254,7 +254,8 @@ export async function placeOrder(data: PlaceOrderInput) {
 export async function updateStatus(
   orderId: string,
   newStatus: string,
-  storeId: string
+  storeId: string,
+  actor?: { id: string; type: "admin" | "owner" | "manager" | "system" }
 ) {
   // Fetch current order
   const order = await findOrderById(orderId, storeId);
@@ -275,13 +276,21 @@ export async function updateStatus(
   const updated = await updateOrderStatus(orderId, targetState, storeId);
   if (!updated) throw new Error("NotFound");
 
-  // Record status history
+  // Update updatedAt timestamp
+  await db
+    .update(ordersTable)
+    .set({ updatedAt: new Date() })
+    .where(eq(ordersTable.id, orderId));
+
+  // Record status history with actor info
   await db.insert(orderStatusHistoryTable).values({
     id: randomUUID(),
     orderId: updated.id,
     storeId: updated.storeId,
     previousStatus: prevStatus,
     nextStatus: newStatus,
+    changedBy: actor?.id ?? "system",
+    actorType: actor?.type ?? "system",
   });
 
   // Emit status update event with correct event type from state machine
@@ -292,7 +301,7 @@ export async function updateStatus(
     eventType,
     prevStatus,
     newStatus,
-    { updatedBy: "admin" }
+    { updatedBy: actor?.id ?? "system", actorType: actor?.type ?? "system" }
   );
 
   // Handle special transitions

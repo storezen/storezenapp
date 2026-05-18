@@ -21,6 +21,7 @@ export type EventType =
   | "order_delivered"
   | "order_cancelled"
   | "order_returned"
+  | "order_refunded"
   // User events
   | "user_registered"
   | "password_reset_requested"

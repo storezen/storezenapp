@@ -4,7 +4,7 @@ import { sendDailyReport } from "@storepk/whatsapp";
 import { db, ordersTable, productsTable, storesTable } from "../db";
 import { logger } from "../lib/logger";
 import { processAbandonedCartReminders, processEscalationReminders, processExpiredCartSessions } from "./abandoned-cart.service";
-import { syncAllShipmentStatuses } from "./shipment-sync.service";
+import { syncAllShipmentStatuses } from "./shipping/shipment-sync";
 
 type JobFn = () => Promise<void>;
 

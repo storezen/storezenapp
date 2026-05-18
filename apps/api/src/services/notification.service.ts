@@ -4,12 +4,12 @@ import { db } from "../db";
 import { notificationsTable, notificationQueueTable, ordersTable, storesTable, usersTable } from "../db/schema";
 import { redis } from "../lib/cache";
 import { logger } from "../lib/logger";
-import { sendOrderConfirmationEmail, sendOrderShippedEmail, sendCustomerOrderConfirmationEmail, sendCustomerOrderShippedEmail, sendPasswordResetEmail } from "../lib/email";
+import { sendOrderConfirmationEmail, sendOrderShippedEmail, sendOrderDeliveredEmail, sendOrderCancelledEmail, sendOrderReturnedEmail, sendOrderRefundedEmail, sendCustomerOrderConfirmationEmail, sendCustomerOrderShippedEmail, sendPasswordResetEmail } from "../lib/email";
 import { eventBus, type EventType, type EventPayload } from "./eventBus";
 import { io } from "../app";
 
 // ── Types ──
-export type NotificationType = "order_created" | "order_confirmed" | "order_status_updated" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_returned" | "low_stock" | "new_customer" | "password_reset_requested" | "password_reset_completed" | "user_registered";
+export type NotificationType = "order_created" | "order_confirmed" | "order_status_updated" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_returned" | "order_refunded" | "low_stock" | "new_customer" | "password_reset_requested" | "password_reset_completed" | "user_registered";
 export type NotificationChannel = "in_app" | "email" | "whatsapp";
 
 interface NotifInput {
@@ -200,6 +200,14 @@ async function deliver(item: QueueItem): Promise<void> {
           } else {
             await sendOrderShippedEmail(item.recipient, order as any, storeName);
           }
+        } else if (item.type === "order_delivered" && order) {
+          await sendOrderDeliveredEmail(item.recipient, order as any, storeName);
+        } else if (item.type === "order_cancelled" && order) {
+          await sendOrderCancelledEmail(item.recipient, order as any, storeName);
+        } else if (item.type === "order_returned" && order) {
+          await sendOrderReturnedEmail(item.recipient, order as any, storeName);
+        } else if (item.type === "order_refunded" && order) {
+          await sendOrderRefundedEmail(item.recipient, order as any, storeName);
         }
         break;
       }
@@ -296,7 +304,7 @@ export async function handleOrderNotification(event: EventPayload): Promise<void
   await createInAppNotification({
     storeId,
     type: notifType,
-    title: eventType === "order_created" ? "New Order" : eventType === "order_shipped" ? "Order Shipped" : `Order ${eventType}`,
+    title: eventType === "order_created" ? "New Order" : eventType === "order_shipped" ? "Order Shipped" : eventType === "order_delivered" ? "Order Delivered" : eventType === "order_cancelled" ? "Order Cancelled" : eventType === "order_returned" ? "Order Returned" : eventType === "order_refunded" ? "Refund Processed" : `Order ${eventType}`,
     body: `${order.customerName} — ${items.length} item(s), ${total.toLocaleString()} PKR`,
     data: { orderId, eventType, total },
   });
@@ -310,13 +318,13 @@ export async function handleOrderNotification(event: EventPayload): Promise<void
       total,
     };
 
-    if (eventType === "order_created" || eventType === "order_shipped") {
+    if (eventType === "order_created" || eventType === "order_shipped" || eventType === "order_delivered" || eventType === "order_cancelled" || eventType === "order_returned") {
       await enqueue({
         storeId,
         channel: "email",
         type: notifType,
         recipient: owner.email,
-        payload: { order: orderForEmail, storeName: store.name, title: notifType, body: `${order.customerName} placed an order`, recipientType: "owner" },
+        payload: { order: orderForEmail, storeName: store.name, title: notifType, body: `${order.customerName} — ${eventType}`, recipientType: "owner" },
       });
     }
   }
@@ -330,15 +338,7 @@ export async function handleOrderNotification(event: EventPayload): Promise<void
       total,
     };
 
-    if (eventType === "order_created") {
-      await enqueue({
-        storeId,
-        channel: "email",
-        type: notifType,
-        recipient: order.customerEmail,
-        payload: { order: orderForCustomer, storeName: store.name, recipientType: "customer" },
-      });
-    } else if (eventType === "order_shipped") {
+    if (["order_created", "order_shipped", "order_delivered", "order_cancelled", "order_returned", "order_refunded"].includes(eventType)) {
       await enqueue({
         storeId,
         channel: "email",
@@ -377,7 +377,7 @@ export async function handleUserEvent(event: EventPayload): Promise<void> {
 
 // ── Initializer — subscribe to EventBus ──
 
-const NOTIFICATION_EVENTS: EventType[] = ["order_created", "order_confirmed", "order_shipped", "order_delivered", "order_cancelled", "order_returned"];
+const NOTIFICATION_EVENTS: EventType[] = ["order_created", "order_confirmed", "order_shipped", "order_delivered", "order_cancelled", "order_returned", "order_refunded"];
 const USER_EVENTS: EventType[] = ["password_reset_requested", "password_reset_completed"];
 
 export function initializeNotificationService(): void {

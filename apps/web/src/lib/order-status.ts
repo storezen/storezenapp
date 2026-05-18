@@ -1,4 +1,4 @@
-import { Clock, Package, Truck, CheckCircle, XCircle, RotateCcw } from "lucide-react";
+import { Clock, Package, Truck, CheckCircle, XCircle, RotateCcw, Banknote } from "lucide-react";
 
 export type OrderStatus =
   | "new"
@@ -12,7 +12,8 @@ export type OrderStatus =
   | "out_for_delivery"
   | "delivered"
   | "cancelled"
-  | "returned";
+  | "returned"
+  | "refunded";
 
 export type OrderStatusConfig = {
   label: string;
@@ -107,6 +108,13 @@ export const ORDER_STATUS_CONFIG: Record<OrderStatus, OrderStatusConfig> = {
     icon: RotateCcw,
     step: -1,
   },
+  refunded: {
+    label: "Refunded",
+    color: "text-emerald-700",
+    bg: "bg-emerald-50",
+    icon: Banknote,
+    step: -1,
+  },
 };
 
 export const ORDER_STATUS_LIST: OrderStatus[] = [
@@ -114,9 +122,14 @@ export const ORDER_STATUS_LIST: OrderStatus[] = [
   "pending",
   "confirmed",
   "processing",
+  "packed",
   "shipped",
+  "in_transit",
   "out_for_delivery",
   "delivered",
+  "cancelled",
+  "returned",
+  "refunded",
 ];
 
 export const ORDER_STATUS_FILTERS: { key: string; label: string }[] = [
@@ -128,6 +141,8 @@ export const ORDER_STATUS_FILTERS: { key: string; label: string }[] = [
   { key: "shipped", label: "Shipped" },
   { key: "delivered", label: "Delivered" },
   { key: "cancelled", label: "Cancelled" },
+  { key: "returned", label: "Returned" },
+  { key: "refunded", label: "Refunded" },
 ];
 
 export function getStatusConfig(status: string): OrderStatusConfig {

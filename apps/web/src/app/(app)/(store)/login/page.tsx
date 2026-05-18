@@ -27,7 +27,12 @@ export default function LoginPage() {
       await login(email, password);
       router.push("/account");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      const msg = err instanceof Error ? err.message : "Login failed";
+      setError(msg);
+      if (msg === "Email not verified") {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        return;
+      }
     } finally {
       setLoading(false);
     }

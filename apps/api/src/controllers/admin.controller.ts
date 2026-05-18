@@ -9,6 +9,10 @@ import {
   updateAdminPlatformSettings,
   updateUserPlanByAdmin,
   updateStoreOwnerPlan,
+  getUserDetail,
+  bulkToggleStores,
+  bulkUpdateStorePlans,
+  getRecentAuditLogs,
 } from "../services/admin.service";
 import { listLowStockProducts, listOutOfStockProducts, listTopProductsByStock, listAllProductsAdmin } from "../repositories/products.repository";
 import {
@@ -23,6 +27,10 @@ import { logger } from "../lib/logger";
 function one(value: string | string[] | undefined) {
   if (!value) return "";
   return Array.isArray(value) ? value[0] : value;
+}
+
+function adminId(req: Request): string {
+  return req.user?.id ?? "unknown";
 }
 
 export async function getAdminStatsController(_req: Request, res: Response) {
@@ -55,7 +63,7 @@ export async function listStoresController(req: Request, res: Response) {
 export async function toggleStoreController(req: Request, res: Response) {
   try {
     const storeId = one(req.params.id);
-    const store = await toggleStore(storeId);
+    const store = await toggleStore(storeId, adminId(req));
     return res.json(store);
   } catch (error) {
     if (error instanceof Error && error.message === "StoreNotFound") {
@@ -71,7 +79,7 @@ export async function updateStorePlanController(req: Request, res: Response) {
     const parsed = updateStorePlanSchema.safeParse(req.body);
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
     const { plan } = parsed.data;
-    const user = await updateStoreOwnerPlan(storeId, plan);
+    const user = await updateStoreOwnerPlan(storeId, plan, adminId(req));
     return res.json(user);
   } catch (error) {
     if (error instanceof Error && error.message === "StoreNotFound") {
@@ -100,7 +108,7 @@ export async function listUsersController(req: Request, res: Response) {
 export async function toggleUserBanController(req: Request, res: Response) {
   try {
     const userId = one(req.params.id);
-    const user = await toggleUser(userId);
+    const user = await toggleUser(userId, adminId(req));
     return res.json(user);
   } catch (error) {
     if (error instanceof Error && error.message === "UserNotFound") {
@@ -115,7 +123,7 @@ export async function updateUserPlanController(req: Request, res: Response) {
     const userId = one(req.params.id);
     const parsed = updateUserPlanSchema.safeParse(req.body);
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const user = await updateUserPlanByAdmin(userId, parsed.data.plan);
+    const user = await updateUserPlanByAdmin(userId, parsed.data.plan, adminId(req));
     return res.json(user);
   } catch (error) {
     if (error instanceof Error && error.message === "UserNotFound") {
@@ -139,7 +147,7 @@ export async function updatePlatformSettingsController(req: Request, res: Respon
   try {
     const parsed = updatePlatformSettingsSchema.safeParse(req.body);
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const settings = await updateAdminPlatformSettings(parsed.data);
+    const settings = await updateAdminPlatformSettings(parsed.data, adminId(req));
     return res.json(settings);
   } catch (err) {
     logger.error({ err }, "Failed to update platform settings");
@@ -194,3 +202,55 @@ export async function listAllProductsController(req: Request, res: Response) {
   }
 }
 
+export async function getUserDetailController(req: Request, res: Response) {
+  try {
+    const userId = one(req.params.id);
+    const user = await getUserDetail(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    return res.json({ user });
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch user detail");
+    return res.status(500).json({ error: "Failed to fetch user detail" });
+  }
+}
+
+export async function bulkToggleStoresController(req: Request, res: Response) {
+  try {
+    const { storeIds } = req.body as { storeIds?: string[] };
+    if (!storeIds || !Array.isArray(storeIds) || storeIds.length === 0) {
+      return res.status(400).json({ error: "storeIds array is required" });
+    }
+    const result = await bulkToggleStores(storeIds, adminId(req));
+    return res.json({ updated: result });
+  } catch (err) {
+    logger.error({ err }, "Failed to bulk toggle stores");
+    return res.status(500).json({ error: "Failed to bulk toggle stores" });
+  }
+}
+
+export async function bulkUpdateStorePlanController(req: Request, res: Response) {
+  try {
+    const { storeIds, plan } = req.body as { storeIds?: string[]; plan?: string };
+    if (!storeIds || !Array.isArray(storeIds) || storeIds.length === 0) {
+      return res.status(400).json({ error: "storeIds array is required" });
+    }
+    if (!plan || typeof plan !== "string") {
+      return res.status(400).json({ error: "plan is required" });
+    }
+    const result = await bulkUpdateStorePlans(storeIds, plan, adminId(req));
+    return res.json({ updated: result });
+  } catch (err) {
+    logger.error({ err }, "Failed to bulk update store plans");
+    return res.status(500).json({ error: "Failed to bulk update store plans" });
+  }
+}
+
+export async function getAuditLogsController(_req: Request, res: Response) {
+  try {
+    const logs = await getRecentAuditLogs(20);
+    return res.json({ logs });
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch audit logs");
+    return res.status(500).json({ error: "Failed to fetch audit logs" });
+  }
+}

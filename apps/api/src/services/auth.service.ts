@@ -4,7 +4,7 @@ import { eq, and, or } from "drizzle-orm";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { logger } from "../lib/logger";
 import { emitUserEvent } from "./eventBus";
-import { sendPasswordResetEmail } from "../lib/email";
+import { sendPasswordResetEmail, sendEmailVerificationEmail } from "../lib/email";
 import { blacklistToken } from "./jwt-blacklist.service";
 import { createStripeCustomer } from "./billing.service";
 import { db, storesTable, usersTable, storeUsersTable, cmsPagesTable, storePagesTable } from "../db";
@@ -17,6 +17,9 @@ import {
   findValidPasswordResetToken,
   markPasswordResetTokenUsed,
   updateUserPassword,
+  setEmailVerified,
+  setEmailVerificationToken,
+  findUserByVerificationToken,
 } from "../repositories/auth.repository";
 
 export type AuthPayload = {
@@ -149,6 +152,9 @@ export async function register(name: string, email: string, password: string) {
   // Create Stripe customer (non-blocking)
   createStripeCustomer({ id: result.user.id, name: result.user.name, email: result.user.email }).catch(() => {});
 
+  // Send verification email (non-blocking)
+  sendVerificationEmail(result.user.id, result.user.email).catch(() => {});
+
   // Tokens outside transaction (no DB risk)
   const token = generateToken({
     userId: result.user.id,
@@ -188,6 +194,11 @@ export async function login(email: string, password: string) {
   const ok = await bcrypt.compare(password, user.password);
   if (!ok) {
     throw new Error("Invalid email or password");
+  }
+
+  // Gate unverified emails (explicit false, not null — backward compatible with existing users)
+  if (user.emailVerified === false) {
+    throw new Error("Email not verified");
   }
 
   // Get user's first active store
@@ -409,4 +420,47 @@ export async function changePassword(userId: string, currentPassword: string, ne
   await updateUserPassword(userId, hashed);
 
   return { message: "Password changed successfully" };
+}
+
+export async function sendVerificationEmail(userId: string, email: string) {
+  const raw = randomBytes(32).toString("hex");
+  const tokenHash = hashOpaqueToken(raw);
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+  await setEmailVerificationToken(userId, tokenHash, expiresAt);
+
+  const result = await sendEmailVerificationEmail(email, raw);
+  if (!result.sent) {
+    logger.warn({ userId, email, error: result.error }, "Failed to send verification email");
+  }
+  return result;
+}
+
+export async function verifyEmail(token: string) {
+  const tokenHash = hashOpaqueToken(token);
+  const user = await findUserByVerificationToken(tokenHash);
+  if (!user) {
+    throw new Error("Invalid or expired verification token");
+  }
+
+  await setEmailVerified(user.id);
+  return { message: "Email verified successfully" };
+}
+
+export async function resendVerificationEmail(userId: string) {
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  if (user.emailVerified) {
+    throw new Error("Email already verified");
+  }
+
+  return sendVerificationEmail(user.id, user.email);
 }

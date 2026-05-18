@@ -34,3 +34,7 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8).max(128),
 });
 
+export const verifyEmailSchema = z.object({
+  token: z.string().min(16),
+});
+

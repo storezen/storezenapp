@@ -2,15 +2,7 @@ import { type NextFunction, type Request, type Response } from "express";
 import { verifyToken } from "../services/auth.service";
 import { isTokenBlacklisted } from "../services/jwt-blacklist.service";
 import { TOKEN_COOKIE } from "../lib/cookies";
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  storeId: string | null;
-  role: "owner" | "admin" | "manager" | "viewer" | null;
-  plan: string | null;
-  isAdmin: boolean;
-}
+import type { AuthUser } from "../types/auth";
 
 declare global {
   namespace Express {

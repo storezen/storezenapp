@@ -11,6 +11,7 @@ import { corsMiddleware } from "./middlewares/cors";
 import { securityHeaders, doubleCsrfProtection as csrfProtection, requestSizeLimiter } from "./middlewares/security";
 import { initializeWhatsAppAutomation, initializeWebSocket } from "./services/orders";
 import { initializeCourierAdapters } from "./services/courierRegistry";
+import { initializeShippingService } from "./services/shipping";
 import stripeWebhookRouter from "./routes/stripe-webhook";
 import { initializeWebhookDispatcher } from "./services/webhookDispatcher";
 import { initializeNotificationService } from "./services/notification.service";
@@ -72,14 +73,26 @@ async function initializeModules() {
       logger.info("[App] WhatsApp automation initialized");
     }
 
-    // Initialize courier adapters from environment
+    // Initialize courier adapters from environment (legacy)
     initializeCourierAdapters({
       postexApiKey: process.env.POSTEX_API_KEY,
       postexApiUrl: process.env.POSTEX_API_URL,
       defaultCourier: process.env.DEFAULT_COURIER || "generic",
     });
     if (process.env.NODE_ENV !== "production") {
-      logger.info("[App] Courier adapters initialized");
+      logger.info("[App] Courier adapters initialized (legacy)");
+    }
+
+    // Initialize unified ShippingService with provider config
+    initializeShippingService({
+      postexApiKey: process.env.POSTEX_API_KEY,
+      postexApiUrl: process.env.POSTEX_API_URL,
+      leopardsApiKey: process.env.LEOPARDS_API_KEY,
+      leopardsApiUrl: process.env.LEOPARDS_API_URL,
+      defaultProvider: process.env.DEFAULT_COURIER || "postex",
+    });
+    if (process.env.NODE_ENV !== "production") {
+      logger.info("[App] ShippingService initialized");
     }
 
     // Initialize real-time WebSocket sync

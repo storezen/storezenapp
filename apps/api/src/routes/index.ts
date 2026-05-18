@@ -40,7 +40,7 @@ import billingRouter from "./billing.js";
 
 import { getStoreBySlugController } from "../controllers/stores.controller";
 import { getPublicProductsController } from "../controllers/products.controller";
-import { placeOrderController, getCustomersAggregateController, getCustomersExportController } from "../controllers/orders.controller";
+import { placeOrderController, getCustomersAggregateController, getCustomersExportController, trackOrderController } from "../controllers/orders.controller";
 
 const router: IRouter = Router();
 
@@ -60,6 +60,9 @@ router.post("/orders", noCache, orderLimiter, resolveTenant, (req: any, res: any
   if (!req.tenant) return res.status(400).json({ error: "TENANT_REQUIRED" });
   placeOrderController(req, res);
 });
+
+// Public order tracking (no auth required)
+router.get("/orders/track", noCache, trackOrderController);
 
 router.use(healthRouter);
 

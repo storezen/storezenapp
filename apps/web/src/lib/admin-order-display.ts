@@ -1,7 +1,7 @@
 import type { Order } from "@/types";
 import { ORDER_STATUS_LABELS } from "@/lib/order-pipeline";
 
-export type BadgeTone = "yellow" | "green" | "gray" | "red";
+export type BadgeTone = "yellow" | "green" | "gray" | "red" | "orange";
 
 function normPaymentMethod(m: string) {
   return (m || "").toLowerCase().replace(/[-_]/g, " ");
@@ -11,7 +11,8 @@ function normPaymentMethod(m: string) {
 export function getPaymentStatusDisplay(o: Order): { label: string; tone: BadgeTone } {
   const s = o.order_status;
   if (s === "cancelled") return { label: "Cancelled", tone: "red" };
-  if (s === "returned") return { label: "Not collected", tone: "gray" };
+  if (s === "returned") return { label: "Returned", tone: "yellow" };
+  if (s === "refunded") return { label: "Refunded", tone: "gray" };
   if (s === "delivered") {
     if (normPaymentMethod(o.payment_method).includes("cod") || normPaymentMethod(o.payment_method).includes("cash")) {
       return { label: "Paid", tone: "green" };
@@ -27,7 +28,8 @@ export function getPaymentStatusDisplay(o: Order): { label: string; tone: BadgeT
 export function getFulfillmentDisplay(o: Order): { label: string; tone: BadgeTone } {
   const s = o.order_status;
   if (s === "cancelled") return { label: "Cancelled", tone: "red" };
-  if (s === "returned") return { label: "Returned", tone: "gray" };
+  if (s === "returned") return { label: "Returned", tone: "yellow" };
+  if (s === "refunded") return { label: "Refunded", tone: "gray" };
   if (s === "delivered") return { label: "Fulfilled", tone: "gray" };
   if (s === "shipped" || s === "out_for_delivery") return { label: "On the way", tone: "gray" };
   if (s === "new" || s === "confirmed") return { label: "Unfulfilled", tone: "yellow" };
@@ -68,7 +70,7 @@ export function orderMatchesScope(o: Order, scope: OrderScope): boolean {
   if (scope === "unfulfilled") return s === "new" || s === "confirmed";
   if (scope === "in_transit") return s === "shipped" || s === "out_for_delivery";
   if (scope === "delivered") return s === "delivered";
-  if (scope === "issues") return s === "cancelled" || s === "returned";
+  if (scope === "issues") return s === "cancelled" || s === "returned" || s === "refunded";
   if (scope === "action") {
     return s === "new" || s === "confirmed" || s === "shipped" || s === "out_for_delivery";
   }

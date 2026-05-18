@@ -37,6 +37,9 @@ export const usersTable = pgTable("users", {
   password: varchar("password", { length: 255 }).notNull(),
   plan: varchar("plan", { length: 50 }).default("free"),
   stripeCustomerId: varchar("stripe_customer_id", { length: 255 }),
+  emailVerified: boolean("email_verified"),
+  emailVerificationToken: varchar("email_verification_token", { length: 255 }),
+  emailVerificationExpiresAt: timestamp("email_verification_expires_at", { withTimezone: true }),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
@@ -168,6 +171,7 @@ export const ordersTable = pgTable("orders", {
   courier: varchar("courier", { length: 255 }),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
 export const shipmentsTable = pgTable("shipments", {
@@ -417,6 +421,8 @@ export const orderStatusHistoryTable = pgTable("order_status_history", {
     .references(() => storesTable.id),
   previousStatus: varchar("previous_status", { length: 50 }).notNull(),
   nextStatus: varchar("next_status", { length: 50 }).notNull(),
+  changedBy: varchar("changed_by", { length: 100 }),
+  actorType: varchar("actor_type", { length: 20 }).default("system"),
   changedAt: timestamp("changed_at", { withTimezone: true }).defaultNow(),
 });
 

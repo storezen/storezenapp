@@ -19,6 +19,7 @@ export const ORDER_STATES = {
   DELIVERED: "delivered",
   CANCELLED: "cancelled",
   RETURNED: "returned",
+  REFUNDED: "refunded",
 } as const;
 
 export type OrderState = typeof ORDER_STATES[keyof typeof ORDER_STATES];
@@ -35,7 +36,8 @@ const STATE_TRANSITIONS: Record<OrderState, OrderState[]> = {
   [ORDER_STATES.OUT_FOR_DELIVERY]: [ORDER_STATES.DELIVERED, ORDER_STATES.RETURNED],
   [ORDER_STATES.DELIVERED]: [],
   [ORDER_STATES.CANCELLED]: [],
-  [ORDER_STATES.RETURNED]: [],
+  [ORDER_STATES.RETURNED]: [ORDER_STATES.REFUNDED],
+  [ORDER_STATES.REFUNDED]: [],
 };
 
 // Event types emitted by state machine
@@ -47,6 +49,7 @@ export const ORDER_EVENTS = {
   DELIVERED: "order_delivered",
   CANCELLED: "order_cancelled",
   RETURNED: "order_returned",
+  REFUNDED: "order_refunded",
 } as const;
 
 export type OrderEvent = typeof ORDER_EVENTS[keyof typeof ORDER_EVENTS];
@@ -58,6 +61,7 @@ export function getEventForTransition(from: OrderState, to: OrderState): OrderEv
   if (to === ORDER_STATES.DELIVERED) return ORDER_EVENTS.DELIVERED;
   if (to === ORDER_STATES.CANCELLED) return ORDER_EVENTS.CANCELLED;
   if (to === ORDER_STATES.RETURNED) return ORDER_EVENTS.RETURNED;
+  if (to === ORDER_STATES.REFUNDED) return ORDER_EVENTS.REFUNDED;
   return ORDER_EVENTS.STATUS_UPDATED;
 }
 

@@ -132,3 +132,39 @@ export async function updateUserById(userId: string, data: { name?: string; emai
   return user ?? null;
 }
 
+export async function setEmailVerified(userId: string) {
+  await db
+    .update(usersTable)
+    .set({
+      emailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationExpiresAt: null,
+    })
+    .where(eq(usersTable.id, userId));
+}
+
+export async function setEmailVerificationToken(userId: string, tokenHash: string, expiresAt: Date) {
+  await db
+    .update(usersTable)
+    .set({
+      emailVerificationToken: tokenHash,
+      emailVerificationExpiresAt: expiresAt,
+    })
+    .where(eq(usersTable.id, userId));
+}
+
+export async function findUserByVerificationToken(tokenHash: string) {
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(
+      and(
+        eq(usersTable.emailVerificationToken, tokenHash),
+        gt(usersTable.emailVerificationExpiresAt, new Date()),
+        eq(usersTable.emailVerified, false),
+      ),
+    )
+    .limit(1);
+  return user ?? null;
+}
+

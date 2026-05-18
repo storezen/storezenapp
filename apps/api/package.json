@@ -38,6 +38,7 @@
     "@storepk/whatsapp": "workspace:*",
     "@vercel/node": "^5.3.4",
     "bcrypt": "^6.0.0",
+    "bullmq": "^5.76.10",
     "cloudinary": "^2.10.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2",

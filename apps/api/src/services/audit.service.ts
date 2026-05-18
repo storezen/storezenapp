@@ -1,25 +1,23 @@
-import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
-import { db } from "../db";
-import { logger } from "../lib/logger";
+import { createAuditLog, getAuditLogs as repoGetAuditLogs } from "../repositories/audit.repository";
 
-// Audit events are logged to the analytics_events table for simplicity
-// In production, you'd have a dedicated audit_logs table
+export type AuditAction =
+  | "STORE_TOGGLE"
+  | "STORE_PLAN_CHANGE"
+  | "USER_BAN"
+  | "USER_PLAN_CHANGE"
+  | "SETTINGS_UPDATE"
+  | "ADMIN_LOGIN";
 
-export function auditLog(params: {
-  storeId?: string;
-  userId: string;
-  action: string;
-  resource: string;
-  resourceId?: string;
-  metadata?: Record<string, unknown>;
-  ip?: string;
-}) {
-  try {
-    if (process.env.AUDIT_LOG_ENABLED !== "false") {
-      logger.info({ ...params }, `AUDIT: ${params.action}`);
-    }
-  } catch {
-    // non-blocking
-  }
+export async function logAction(
+  adminId: string,
+  action: AuditAction,
+  resourceType: string,
+  resourceId?: string | null,
+  details?: Record<string, unknown> | null,
+) {
+  return createAuditLog({ adminId, action, resourceType, resourceId, details });
+}
+
+export async function getRecentLogs(limit = 10) {
+  return repoGetAuditLogs({ limit });
 }

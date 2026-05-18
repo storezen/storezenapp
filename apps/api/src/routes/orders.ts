@@ -6,6 +6,8 @@ import {
   getOrderByIdController,
   updateOrderStatusController,
   bulkStatusController,
+  exportOrdersController,
+  getOrderEventsController,
 } from "../controllers/orders.controller";
 
 const router = Router();
@@ -23,5 +25,11 @@ router.post("/bulk-status", authenticate, requirePermission("orders:update"), bu
 
 // Update order status (manager+)
 router.put("/:id/status", authenticate, requirePermission("orders:update"), updateOrderStatusController);
+
+// Export orders CSV (viewer+)
+router.get("/export/csv", authenticate, requirePermission("orders:read"), exportOrdersController);
+
+// Order event timeline (viewer+)
+router.get("/:id/events", authenticate, requirePermission("orders:read"), getOrderEventsController);
 
 export default router;

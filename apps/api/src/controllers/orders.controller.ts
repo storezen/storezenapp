@@ -90,7 +90,10 @@ export async function updateOrderStatusController(req: Request, res: Response) {
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
     const { status } = parsed.data;
     const orderId = toSingleParam(req.params.id);
-    const order = await updateStatus(orderId, status, req.user.storeId);
+    const order = await updateStatus(orderId, status, req.user.storeId, {
+      id: req.user.id,
+      type: req.user.isAdmin ? "admin" : "owner",
+    });
     return res.json(order);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to update order";
@@ -136,8 +139,9 @@ export async function bulkStatusController(req: Request, res: Response) {
     const { ids, status } = parsed.data;
 
     const updated = [];
+    const actorType = req.user.isAdmin ? "admin" : (req.user.role === "manager" ? "manager" : "owner");
     for (const id of ids) {
-      updated.push(await updateStatus(id, status, req.user.storeId));
+      updated.push(await updateStatus(id, status, req.user.storeId, { id: req.user.id, type: actorType }));
     }
     return res.json({ updated });
   } catch (error) {
