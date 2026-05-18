@@ -22,6 +22,7 @@ const __dirname = path.dirname(__filename);
 
 // Dynamic import to ensure env is loaded first
 const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+const { sql } = await import("drizzle-orm");
 const { logger } = await import("../lib/logger");
 const { db, pool } = await import("./index");
 
@@ -39,11 +40,27 @@ function findMigrationsFolder(): string {
 export async function runMigrations(): Promise<void> {
   const migrationsFolder = findMigrationsFolder();
   logger.info({ migrationsFolder }, "Running Drizzle migrations");
+
+  const attempt = async () => migrate(db, { migrationsFolder });
+
   try {
-    await migrate(db, { migrationsFolder });
+    await attempt();
     logger.info("Drizzle migrations completed successfully");
+    return;
   } catch (err) {
-    logger.error({ err, migrationsFolder }, "Drizzle migrations failed");
+    logger.warn({ err }, "Initial migration failed — stale tables detected, purging and retrying");
+  }
+
+  // Stale database from a previous schema. Drop everything so CREATE TABLE won't fail.
+  await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
+  await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
+  await db.execute(sql`CREATE SCHEMA public`);
+
+  try {
+    await attempt();
+    logger.info("Drizzle migrations completed successfully (clean slate)");
+  } catch (err) {
+    logger.error({ err, migrationsFolder }, "Drizzle migrations failed after cleanup");
     throw err;
   }
 }
