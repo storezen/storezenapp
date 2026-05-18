@@ -20,7 +20,7 @@ const bcrypt = await import("bcrypt").then((m) => m.default);
 const { eq, sql } = await import("drizzle-orm");
 const { randomUUID } = await import("node:crypto");
 const { logger } = await import("../lib/logger");
-const { db, pool, productsTable, storesTable, usersTable } = await import("./index");
+const { db, pool, productsTable, storesTable, storeUsersTable, usersTable } = await import("./index");
 
 const SALT_ROUNDS = 10;
 
@@ -118,6 +118,24 @@ export async function seedDemoStore(storeName = "Demo Store") {
     { name: "Phone Case", price: 1299, stock: 150, category: "Accessories" },
     { name: "Ceramic Mug", price: 1199, stock: 80, category: "Home & Living" },
   ];
+
+  // Link admin user to store via userId + store_users
+  const adminEmail = (process.env.ADMIN_EMAIL ?? "admin@storezen.com").toLowerCase().trim();
+  const [adminUser] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.email, adminEmail))
+    .limit(1);
+  if (adminUser) {
+    await db.update(storesTable).set({ userId: adminUser.id }).where(eq(storesTable.id, store.id));
+    await db.insert(storeUsersTable).values({
+      id: randomUUID(),
+      storeId: store.id,
+      userId: adminUser.id,
+      role: "owner",
+      status: "active",
+    }).onConflictDoNothing();
+  }
 
   for (const p of products) {
     await db.insert(productsTable).values({

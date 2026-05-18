@@ -1,7 +1,7 @@
 import { type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { findUserById, updateUserById, revokeAllUserRefreshTokens } from "../repositories/auth.repository";
-import { db, usersTable } from "../db";
+import { db, storesTable, usersTable } from "../db";
 import {
   adminLogin,
   changePassword,
@@ -138,6 +138,19 @@ export async function meController(req: Request, res: Response) {
     if (!req.user?.id) return res.status(401).json({ error: "Unauthorized" });
     const user = await findUserById(req.user.id);
     if (!user) return res.status(404).json({ error: "User not found" });
+    // Fallback: if storeUsersTable had no entry but JWT has storeId (e.g. adminLogin
+    // uses storesTable.userId directly), look up the store slug.
+    if (!user.storeSlug && req.user.storeId) {
+      const [store] = await db
+        .select({ slug: storesTable.slug })
+        .from(storesTable)
+        .where(eq(storesTable.id, req.user.storeId))
+        .limit(1);
+      if (store) {
+        (user as any).storeSlug = store.slug;
+        if (!user.storeId) (user as any).storeId = req.user.storeId;
+      }
+    }
     return res.json({ user });
   } catch {
     return res.status(500).json({ error: "Failed to fetch current user" });
