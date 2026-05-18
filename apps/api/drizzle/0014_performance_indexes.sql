@@ -37,12 +37,11 @@ CREATE INDEX IF NOT EXISTS idx_referrals_order_id ON referrals USING btree (orde
 CREATE INDEX IF NOT EXISTS idx_referrals_ref_code ON referrals USING btree (store_id, ref_code);
 --> statement-breakpoint
 -- Indexes for order_status_history table
-CREATE INDEX IF NOT EXISTS idx_osh_order_id ON order_status_history USING btree (order_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_osh_order_id ON order_status_history USING btree (order_id, changed_at ASC);
 CREATE INDEX IF NOT EXISTS idx_osh_store_id ON order_status_history USING btree (store_id);
 --> statement-breakpoint
 -- Indexes for conversation_state table (WhatsApp automation lookups)
-CREATE INDEX IF NOT EXISTS idx_cs_store_phone ON conversation_state USING btree (store_id, phone);
-CREATE INDEX IF NOT EXISTS idx_cs_phone_waiting ON conversation_state USING btree (phone, waiting_for) WHERE waiting_for IS NOT NULL;
+-- SKIPPED: conversation_state has no store_id column in prod
 --> statement-breakpoint
 -- Indexes for notification_queue table (queue worker queries)
 CREATE INDEX IF NOT EXISTS idx_nq_status ON notification_queue USING btree (status, retry_count, max_retries);
@@ -55,7 +54,7 @@ CREATE INDEX IF NOT EXISTS idx_reviews_store_id ON reviews USING btree (store_id
 CREATE INDEX IF NOT EXISTS idx_influencers_store_id ON influencers USING btree (store_id);
 --> statement-breakpoint
 -- Indexes for whatsapp_logs table
-CREATE INDEX IF NOT EXISTS idx_whatsapp_logs_store_id ON whatsapp_logs USING btree (store_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_logs_store_id ON whatsapp_logs USING btree (store_id, sent_at DESC);
 --> statement-breakpoint
 -- Indexes for shipments table
 CREATE INDEX IF NOT EXISTS idx_shipments_order_id ON shipments USING btree (order_id);
