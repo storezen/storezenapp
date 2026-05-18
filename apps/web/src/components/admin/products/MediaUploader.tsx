@@ -9,9 +9,6 @@ type Props = {
   className?: string;
 };
 
-/**
- * Reorderable image URL grid (no binary upload — paste CDN URLs; drag to sort).
- */
 export function MediaUploader({ urls, onChange, className }: Props) {
   const [dragI, setDragI] = useState<number | null>(null);
   const [addUrl, setAddUrl] = useState("");
@@ -34,13 +31,13 @@ export function MediaUploader({ urls, onChange, className }: Props) {
 
   return (
     <div className={cn("space-y-3", className)}>
-      <p className="text-[11px] text-zinc-500">
+      <p className="text-[11px] text-zinc-400">
         Add image links (first = cover). Drag cards to change order. Your host or CDN returns HTTPS URLs.
       </p>
       <div className="flex flex-wrap gap-1.5">
         <input
           type="url"
-          className="min-w-[200px] flex-1 rounded-md border border-zinc-200 px-2 py-1.5 text-[12px] text-zinc-800"
+          className="min-w-[200px] flex-1 rounded-md border border-zinc-800 bg-zinc-900/60 px-2 py-1.5 text-[12px] text-zinc-300 placeholder-zinc-500"
           placeholder="https://…"
           value={addUrl}
           onChange={(e) => setAddUrl(e.target.value)}
@@ -57,7 +54,7 @@ export function MediaUploader({ urls, onChange, className }: Props) {
         />
         <button
           type="button"
-          className="rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+          className="rounded-md bg-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-600"
           onClick={() => {
             const u = addUrl.trim();
             if (u) {
@@ -81,13 +78,13 @@ export function MediaUploader({ urls, onChange, className }: Props) {
               move(dragI, i);
               setDragI(null);
             }}
-            className="group relative aspect-[4/5] cursor-grab overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 active:cursor-grabbing"
+            className="group relative aspect-[4/5] cursor-grab overflow-hidden rounded-lg border border-zinc-800 bg-zinc-800/40 active:cursor-grabbing"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- admin only */}
             <img src={u} alt="" className="h-full w-full object-cover" />
             <button
               type="button"
-              className="absolute right-1 top-1 rounded-md bg-white/90 px-1.5 text-[10px] font-bold text-rose-600 shadow opacity-0 transition group-hover:opacity-100"
+              className="absolute right-1 top-1 rounded-md bg-zinc-900/90 px-1.5 text-[10px] font-bold text-rose-400 shadow opacity-0 transition group-hover:opacity-100"
               onClick={() => removeAt(i)}
             >
               ×

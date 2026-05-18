@@ -8,6 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { apiFetch, setTokens } from "@/lib/api";
 
+function setCookie(name: string, value: string, days = 7) {
+  if (typeof document === "undefined") return;
+  const d = new Date();
+  d.setTime(d.getTime() + days * 24 * 60 * 60 * 1000);
+  document.cookie = `${name}=${value}; path=/; expires=${d.toUTCString()}; sameSite=lax`;
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -26,7 +33,13 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ email, password }),
         skipAuth: true,
       }) as { token: string; refreshToken: string };
-      if (res.token && res.refreshToken) setTokens(res.token, res.refreshToken);
+      if (res.token) {
+        // Write to localStorage so useAuth / apiFetch can find the token
+        setTokens(res.token, res.refreshToken || "");
+        // Also set as cookie for middleware route protection
+        setCookie("admin_token", res.token);
+        if (res.refreshToken) setCookie("refreshToken", res.refreshToken, 30);
+      }
       router.push("/admin");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Admin login failed");
@@ -42,13 +55,13 @@ export default function AdminLoginPage() {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-sm"
       >
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 shadow-2xl backdrop-blur-xl">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-2xl backdrop-blur-xl">
           <div className="text-center">
             <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-red-500 to-red-600 shadow-lg shadow-red-500/20">
               <ShieldAlert className="h-7 w-7 text-white" strokeWidth={2.5} />
             </div>
-            <h1 className="text-xl font-bold text-white">Admin Panel</h1>
-            <p className="mt-1 text-sm text-zinc-400">Platform administration login</p>
+            <h1 className="text-xl font-bold text-zinc-100">Admin Panel</h1>
+            <p className="mt-1 text-sm text-zinc-500">Platform administration login</p>
           </div>
 
           {error && (
@@ -69,7 +82,7 @@ export default function AdminLoginPage() {
               <Input
                 id="admin-email"
                 type="email"
-                className="mt-1.5 h-12 rounded-xl border-zinc-700 bg-zinc-800/50 text-white placeholder:text-zinc-500"
+                className="mt-1.5 h-12 rounded-xl border-zinc-700 bg-zinc-800/50 text-zinc-100 placeholder:text-zinc-500"
                 placeholder="admin@storezen.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -85,7 +98,7 @@ export default function AdminLoginPage() {
                 <Input
                   id="admin-password"
                   type={showPassword ? "text" : "password"}
-                  className="h-12 rounded-xl border-zinc-700 bg-zinc-800/50 pr-12 text-white placeholder:text-zinc-500"
+                  className="h-12 rounded-xl border-zinc-700 bg-zinc-800/50 pr-12 text-zinc-100 placeholder:text-zinc-500"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

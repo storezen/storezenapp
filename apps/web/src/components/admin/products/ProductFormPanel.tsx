@@ -264,7 +264,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
   return (
     <form onSubmit={onSubmit} className="flex min-h-0 flex-col gap-4 lg:flex-row">
       <div className="min-w-0 flex-1 space-y-3">
-        <div className="-mx-1 flex gap-1 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-200 bg-zinc-50/80 p-0.5 pb-1 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-1 flex gap-1 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-800 bg-zinc-800/30 p-0.5 pb-1 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -272,7 +272,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               onClick={() => setTab(t.id)}
               className={cn(
                 "shrink-0 rounded-md px-3 py-2.5 text-[12px] font-semibold sm:px-2.5 sm:py-1.5",
-                tab === t.id ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 active:text-zinc-900 hover:text-zinc-800",
+                tab === t.id ? "bg-zinc-800 text-zinc-100 shadow-sm" : "text-zinc-400 active:text-zinc-100 hover:text-zinc-300",
               )}
             >
               {t.label}
@@ -281,22 +281,22 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
         </div>
 
         {tab === "basic" && (
-          <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3">
-            <label className="text-[11px] font-medium text-zinc-500">Title</label>
+          <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+            <label className="text-[11px] font-medium text-zinc-400">Title</label>
             <Input
               value={draft.name}
               onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
               required
               className="text-sm"
             />
-            <label className="text-[11px] font-medium text-zinc-500">Description</label>
+            <label className="text-[11px] font-medium text-zinc-400">Description</label>
             <textarea
-              className="min-h-[100px] w-full rounded-md border border-zinc-200 p-2 text-[12px] text-zinc-800"
+              className="min-h-[100px] w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-2 text-[12px] text-zinc-300"
               value={draft.description}
               onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
               placeholder="Describe the product. Line breaks are kept on the product page."
             />
-            <label className="text-[11px] font-medium text-zinc-500">Product type</label>
+            <label className="text-[11px] font-medium text-zinc-400">Product type</label>
             <Input
               value={draft.productType}
               onChange={(e) => setDraft((d) => ({ ...d, productType: e.target.value }))}
@@ -306,7 +306,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
         )}
 
         {tab === "media" && (
-          <section className="rounded-lg border border-zinc-200 bg-white p-3">
+          <section className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
             <MediaUploader
               urls={draft.images}
               onChange={(images) => setDraft((d) => ({ ...d, images }))}
@@ -315,9 +315,9 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
         )}
 
         {tab === "pricing" && (
-          <section className="grid gap-2 rounded-lg border border-zinc-200 bg-white p-3 sm:grid-cols-2">
+          <section className="grid gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">Price (PKR)</label>
+              <label className="text-[11px] font-medium text-zinc-400">Price (PKR)</label>
               <Input
                 type="number"
                 required
@@ -326,7 +326,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">Compare-at price (optional)</label>
+              <label className="text-[11px] font-medium text-zinc-400">Compare-at price (optional)</label>
               <Input
                 type="number"
                 value={draft.salePrice}
@@ -335,7 +335,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">Cost (optional)</label>
+              <label className="text-[11px] font-medium text-zinc-400">Cost (optional)</label>
               <Input
                 type="number"
                 value={draft.costPrice}
@@ -347,8 +347,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
         )}
 
         {tab === "inventory" && (
-          <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3 sm:max-w-md">
-            <label className="flex items-center gap-2 text-[12px] text-zinc-700">
+          <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 sm:max-w-md">
+            <label className="flex items-center gap-2 text-[12px] text-zinc-400">
               <input
                 type="checkbox"
                 className="h-3.5 w-3.5"
@@ -358,7 +358,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               Track inventory
             </label>
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">Stock quantity</label>
+              <label className="text-[11px] font-medium text-zinc-400">Stock quantity</label>
               <Input
                 type="number"
                 value={draft.stock}
@@ -367,7 +367,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">SKU (optional)</label>
+              <label className="text-[11px] font-medium text-zinc-400">SKU (optional)</label>
               <Input
                 value={draft.sku}
                 onChange={(e) => setDraft((d) => ({ ...d, sku: e.target.value }))}
@@ -375,7 +375,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">Barcode / UPC</label>
+              <label className="text-[11px] font-medium text-zinc-400">Barcode / UPC</label>
               <Input
                 value={draft.barcode}
                 onChange={(e) => setDraft((d) => ({ ...d, barcode: e.target.value }))}
@@ -383,15 +383,15 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-zinc-500">Low stock alert at</label>
+              <label className="text-[11px] font-medium text-zinc-400">Low stock alert at</label>
               <Input
                 type="number"
                 value={draft.lowStock}
                 onChange={(e) => setDraft((d) => ({ ...d, lowStock: e.target.value }))}
               />
             </div>
-            <div className="border-t border-zinc-200 pt-3">
-              <p className="mb-2 text-[11px] font-semibold text-zinc-600">Product variants</p>
+            <div className="border-t border-zinc-800 pt-3">
+              <p className="mb-2 text-[11px] font-semibold text-zinc-400">Product variants</p>
               <VariantMatrixBuilder
                 value={draft.variantsJson}
                 onChange={(v) => setDraft((d) => ({ ...d, variantsJson: v }))}
@@ -403,31 +403,31 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
         )}
 
         {tab === "org" && (
-          <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3">
-            <label className="text-[11px] font-medium text-zinc-500">Vendor</label>
+          <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+            <label className="text-[11px] font-medium text-zinc-400">Vendor</label>
             <Input
               value={draft.vendor}
               onChange={(e) => setDraft((d) => ({ ...d, vendor: e.target.value }))}
               placeholder="Your brand or supplier"
             />
-            <label className="text-[11px] font-medium text-zinc-500">Category (storefront filter)</label>
+            <label className="text-[11px] font-medium text-zinc-400">Category (storefront filter)</label>
             <Input
               value={draft.category}
               onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
             />
-            <label className="text-[11px] font-medium text-zinc-500">Tags</label>
+            <label className="text-[11px] font-medium text-zinc-400">Tags</label>
             <TagInput
               value={draft.tags}
               onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
               suggestions={tagSuggestions}
             />
-            <p className="text-[11px] font-medium text-zinc-500">Collections (manual only)</p>
-            <ul className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-zinc-200 p-2">
+            <p className="text-[11px] font-medium text-zinc-400">Collections (manual only)</p>
+            <ul className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-zinc-800 p-2">
               {manualList.length === 0 ? (
-                <li className="text-[11px] text-zinc-400">No manual collections. Create one under Collections.</li>
+                <li className="text-[11px] text-zinc-500">No manual collections. Create one under Collections.</li>
               ) : (
                 manualList.map((c) => (
-                  <li key={c.id} className="flex items-center gap-2 text-[12px]">
+                  <li key={c.id} className="flex items-center gap-2 text-[12px] text-zinc-300">
                     <input
                       type="checkbox"
                       className="h-3.5 w-3.5"
@@ -450,9 +450,9 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
         )}
 
         {tab === "status" && (
-          <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3 sm:max-w-sm">
-            <p className="text-[12px] font-medium text-zinc-800">Visibility</p>
-            <label className="flex items-center gap-2 text-[12px]">
+          <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 sm:max-w-sm">
+            <p className="text-[12px] font-medium text-zinc-200">Visibility</p>
+            <label className="flex items-center gap-2 text-[12px] text-zinc-300">
               <input
                 type="radio"
                 className="h-3.5 w-3.5"
@@ -461,7 +461,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
               Active (on your store)
             </label>
-            <label className="flex items-center gap-2 text-[12px]">
+            <label className="flex items-center gap-2 text-[12px] text-zinc-300">
               <input
                 type="radio"
                 className="h-3.5 w-3.5"
@@ -470,7 +470,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               />
               Draft (not visible to shoppers)
             </label>
-            <label className="mt-2 flex items-center gap-2 text-[12px] text-zinc-600">
+            <label className="mt-2 flex items-center gap-2 text-[12px] text-zinc-400">
               <input
                 type="checkbox"
                 className="h-3.5 w-3.5"
@@ -480,20 +480,20 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               Feature on home (where your theme allows)
             </label>
             <div className="mt-1">
-              <label className="text-[11px] font-medium text-zinc-500">Schedule publish (optional)</label>
+              <label className="text-[11px] font-medium text-zinc-400">Schedule publish (optional)</label>
               <Input
                 type="datetime-local"
                 value={draft.publishAt}
                 onChange={(e) => setDraft((d) => ({ ...d, publishAt: e.target.value }))}
                 className="mt-0.5 text-xs"
               />
-              <p className="mt-0.5 text-[10px] text-zinc-400">Product will auto-publish at this date</p>
+              <p className="mt-0.5 text-[10px] text-zinc-500">Product will auto-publish at this date</p>
             </div>
           </section>
         )}
 
         {tab === "seo" && (
-          <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-3">
+          <section className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 placeholder="Page title (meta)"
@@ -501,7 +501,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                 onChange={(e) => setDraft((d) => ({ ...d, metaTitle: e.target.value }))}
               />
               <textarea
-                className="min-h-[72px] w-full rounded-md border border-zinc-200 p-2 text-[12px]"
+                className="min-h-[72px] w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-2 text-[12px] text-zinc-300"
                 placeholder="Short description for Google / social"
                 value={draft.metaDesc}
                 onChange={(e) => setDraft((d) => ({ ...d, metaDesc: e.target.value }))}
@@ -511,11 +511,11 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
           </section>
         )}
 
-        <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex flex-wrap gap-2 border-t border-zinc-200/90 bg-white/95 py-3 backdrop-blur supports-[padding:max(0px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:z-0 lg:mx-0 lg:mt-1 lg:border-0 lg:bg-transparent lg:py-0 lg:backdrop-blur-none">
+        <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex flex-wrap gap-2 border-t border-zinc-800 bg-zinc-900/95 py-3 backdrop-blur supports-[padding:max(0px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:static lg:z-0 lg:mx-0 lg:mt-1 lg:border-0 lg:bg-transparent lg:py-0 lg:backdrop-blur-none">
           <Button
             type="submit"
             size="dense"
-            className="min-h-11 min-w-[8rem] flex-1 bg-zinc-900 text-white sm:min-w-0 sm:flex-none"
+            className="min-h-11 min-w-[8rem] flex-1 bg-zinc-100 text-zinc-900 sm:min-w-0 sm:flex-none"
             disabled={saving}
           >
             {saving ? "…" : mode === "create" ? "Publish product" : "Save"}
@@ -525,8 +525,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
           </Button>
         </div>
       </div>
-      <div className="w-full max-w-[260px] shrink-0 space-y-2 border-t border-zinc-100 pt-4 lg:border-l lg:pl-4 lg:pt-0">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">Store preview</p>
+      <div className="w-full max-w-[260px] shrink-0 space-y-2 border-t border-zinc-800 pt-4 lg:border-l lg:pl-4 lg:pt-0">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">Store preview</p>
         <div className="max-w-[240px]">
           <ProductCard product={previewProduct} variant="preview" />
         </div>
@@ -539,4 +539,3 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
     </form>
   );
 }
-

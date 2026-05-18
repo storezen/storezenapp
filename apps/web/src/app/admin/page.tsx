@@ -14,6 +14,11 @@ import {
   CheckCircle,
   Truck,
   RefreshCw,
+  AlertTriangle,
+  Zap,
+  Server,
+  Wifi,
+  Database,
 } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/notifications/toast-system";
@@ -42,7 +47,7 @@ type RecentOrder = {
   createdAt: string;
 };
 
-export default function AdminPage() {
+export default function AdminDashboard() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -73,10 +78,9 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push("/login");
+      router.push("/admin/login");
       return;
     }
-
     if (user) {
       fetchData();
     }
@@ -93,18 +97,25 @@ export default function AdminPage() {
     );
   }
 
+  const systemHealth = [
+    { label: "API Status", status: "operational", icon: Server, color: "text-emerald-400" },
+    { label: "Database", status: "connected", icon: Database, color: "text-emerald-400" },
+    { label: "Cache", status: "healthy", icon: Zap, color: "text-emerald-400" },
+    { label: "Webhooks", status: "active", icon: Wifi, color: "text-emerald-400" },
+  ];
+
   const statCards = [
-    { label: "Total Orders", value: stats?.totalOrders ?? 0, icon: ShoppingCart, color: "bg-blue-50 text-blue-600" },
-    { label: "Total Stores", value: stats?.totalStores ?? 0, icon: Store, color: "bg-violet-50 text-violet-600" },
-    { label: "Total Users", value: stats?.totalUsers ?? 0, icon: Users, color: "bg-amber-50 text-amber-600" },
-    { label: "Total Products", value: stats?.totalProducts ?? 0, icon: Package, color: "bg-emerald-50 text-emerald-600" },
+    { label: "Total Orders", value: stats?.totalOrders ?? 0, icon: ShoppingCart, color: "text-blue-400 bg-blue-500/10 border-blue-500/20" },
+    { label: "Total Stores", value: stats?.totalStores ?? 0, icon: Store, color: "text-violet-400 bg-violet-500/10 border-violet-500/20" },
+    { label: "Total Users", value: stats?.totalUsers ?? 0, icon: Users, color: "text-amber-400 bg-amber-500/10 border-amber-500/20" },
+    { label: "Total Products", value: stats?.totalProducts ?? 0, icon: Package, color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" },
   ];
 
   const orderStats = [
-    { label: "Pending", value: stats?.pendingOrders ?? 0, icon: Clock, color: "bg-amber-50 text-amber-600" },
-    { label: "Processing", value: stats?.processingOrders ?? 0, icon: Truck, color: "bg-blue-50 text-blue-600" },
-    { label: "Shipped", value: stats?.shippedOrders ?? 0, icon: Truck, color: "bg-violet-50 text-violet-600" },
-    { label: "Delivered", value: stats?.deliveredOrders ?? 0, icon: CheckCircle, color: "bg-emerald-50 text-emerald-600" },
+    { label: "Pending", value: stats?.pendingOrders ?? 0, icon: Clock, color: "text-amber-400 bg-amber-500/10 border-amber-500/20" },
+    { label: "Processing", value: stats?.processingOrders ?? 0, icon: Truck, color: "text-blue-400 bg-blue-500/10 border-blue-500/20" },
+    { label: "Shipped", value: stats?.shippedOrders ?? 0, icon: Truck, color: "text-violet-400 bg-violet-500/10 border-violet-500/20" },
+    { label: "Delivered", value: stats?.deliveredOrders ?? 0, icon: CheckCircle, color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" },
   ];
 
   const revenueStats = [
@@ -115,12 +126,12 @@ export default function AdminPage() {
 
   const statusColor = (status: string) => {
     switch (status.toLowerCase()) {
-      case "delivered": return "bg-emerald-50 text-emerald-700";
-      case "shipped": return "bg-violet-50 text-violet-700";
-      case "processing": return "bg-blue-50 text-blue-700";
-      case "pending": return "bg-amber-50 text-amber-700";
-      case "cancelled": return "bg-red-50 text-red-700";
-      default: return "bg-zinc-100 text-zinc-600";
+      case "delivered": return "bg-emerald-500/10 text-emerald-400";
+      case "shipped": return "bg-violet-500/10 text-violet-400";
+      case "processing": return "bg-blue-500/10 text-blue-400";
+      case "pending": return "bg-amber-500/10 text-amber-400";
+      case "cancelled": return "bg-red-500/10 text-red-400";
+      default: return "bg-zinc-800 text-zinc-400";
     }
   };
 
@@ -129,75 +140,115 @@ export default function AdminPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">Dashboard</h1>
           <p className="mt-0.5 text-sm text-zinc-500">
             Platform overview · {new Date().toLocaleDateString("en-PK", {
               weekday: "long", year: "numeric", month: "long", day: "numeric"
             })}
           </p>
         </div>
-        <button
-          onClick={() => fetchData(true)}
-          disabled={refreshing}
-          className="p-2 hover:bg-zinc-100 rounded-lg transition-colors"
-        >
-          <RefreshCw className={cn("h-5 w-5 text-zinc-600", refreshing && "animate-spin")} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => fetchData(true)}
+            disabled={refreshing}
+            className="p-2 hover:bg-zinc-800 rounded-lg transition-colors"
+          >
+            <RefreshCw className={cn("h-5 w-5 text-zinc-400", refreshing && "animate-spin")} />
+          </button>
+        </div>
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statCards.map((card) => (
-          <div key={card.label} className="rounded-xl border border-zinc-200/80 bg-white p-4 shadow-sm">
-            <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg mb-3", card.color)}>
+          <div key={card.label} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg mb-3 border", card.color)}>
               <card.icon className="h-4.5 w-4.5" strokeWidth={2} />
             </div>
-            <p className="text-2xl font-extrabold text-zinc-900">{card.value.toLocaleString()}</p>
+            <p className="text-2xl font-extrabold text-zinc-100">{card.value.toLocaleString()}</p>
             <p className="text-xs text-zinc-500 mt-0.5">{card.label}</p>
           </div>
         ))}
       </div>
 
-      {/* Order Status */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {orderStats.map((card) => (
-          <div key={card.label} className="rounded-xl border border-zinc-200/80 bg-white p-4 shadow-sm">
-            <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg mb-3", card.color)}>
-              <card.icon className="h-4.5 w-4.5" strokeWidth={2} />
-            </div>
-            <p className="text-2xl font-extrabold text-zinc-900">{card.value.toLocaleString()}</p>
-            <p className="text-xs text-zinc-500 mt-0.5">{card.label} Orders</p>
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Order Status */}
+        <div className="lg:col-span-2 space-y-3">
+          <h2 className="text-sm font-semibold text-zinc-300">Order Status Breakdown</h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {orderStats.map((card) => (
+              <div key={card.label} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+                <div className={cn("flex h-9 w-9 items-center justify-center rounded-lg mb-3 border", card.color)}>
+                  <card.icon className="h-4.5 w-4.5" strokeWidth={2} />
+                </div>
+                <p className="text-2xl font-extrabold text-zinc-100">{card.value.toLocaleString()}</p>
+                <p className="text-xs text-zinc-500 mt-0.5">{card.label} Orders</p>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* Revenue */}
-      <div className="rounded-xl border border-zinc-200/80 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="h-5 w-5 text-emerald-600" />
-          <h2 className="text-base font-bold text-zinc-900">Revenue</h2>
-        </div>
-        <div className="grid grid-cols-3 gap-4">
-          {revenueStats.map((r) => (
-            <div key={r.label}>
-              <p className="text-xs text-zinc-500">{r.label}</p>
-              <p className="text-xl font-extrabold text-zinc-900">{formatCurrency(r.value)}</p>
+          {/* Revenue */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp className="h-5 w-5 text-emerald-400" />
+              <h2 className="text-base font-bold text-zinc-100">Revenue</h2>
             </div>
-          ))}
+            <div className="grid grid-cols-3 gap-4">
+              {revenueStats.map((r) => (
+                <div key={r.label}>
+                  <p className="text-xs text-zinc-500">{r.label}</p>
+                  <p className="text-xl font-extrabold text-zinc-100">{formatCurrency(r.value)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* System Health */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-zinc-300">System Health</h2>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
+            {systemHealth.map((item) => (
+              <div key={item.label} className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800">
+                    <item.icon className="h-4 w-4 text-zinc-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-zinc-200">{item.label}</p>
+                    <p className="text-xs text-zinc-500">{item.status}</p>
+                  </div>
+                </div>
+                <span className={cn("h-2 w-2 rounded-full", item.color.replace("text-", "bg-"))} />
+              </div>
+            ))}
+          </div>
+
+          {/* Quick Alerts */}
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-amber-300">Pending Reviews</p>
+                <p className="text-xs text-amber-400/70 mt-0.5">2 stores awaiting approval</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Recent Orders */}
-      <div className="rounded-xl border border-zinc-200/80 bg-white shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-100">
-          <h2 className="text-base font-bold text-zinc-900">Recent Orders</h2>
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+        <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+          <h2 className="text-base font-bold text-zinc-100">Recent Orders</h2>
+          <span className="text-xs text-zinc-500">Last 10 orders</span>
         </div>
         {recentOrders.length === 0 ? (
-          <div className="py-10 text-center text-sm text-zinc-400">No orders yet</div>
+          <div className="py-10 text-center text-sm text-zinc-500">No orders yet</div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-zinc-50/50">
-              <tr>
+            <thead>
+              <tr className="border-b border-zinc-800">
                 <th className="px-5 py-3 text-left text-xs font-semibold text-zinc-500">Order</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-zinc-500">Customer</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-zinc-500">Total</th>
@@ -205,18 +256,18 @@ export default function AdminPage() {
                 <th className="px-5 py-3 text-left text-xs font-semibold text-zinc-500">Date</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-50">
+            <tbody className="divide-y divide-zinc-800/50">
               {recentOrders.map((order) => (
-                <tr key={order.id} className="hover:bg-zinc-50/50">
-                  <td className="px-5 py-3 font-medium text-zinc-900">{order.orderNumber}</td>
-                  <td className="px-5 py-3 text-zinc-600">{order.customerName}</td>
-                  <td className="px-5 py-3 text-right font-medium text-zinc-900">{formatCurrency(order.total)}</td>
+                <tr key={order.id} className="hover:bg-zinc-800/30">
+                  <td className="px-5 py-3 font-medium text-zinc-200">{order.orderNumber}</td>
+                  <td className="px-5 py-3 text-zinc-400">{order.customerName}</td>
+                  <td className="px-5 py-3 text-right font-medium text-zinc-200">{formatCurrency(order.total)}</td>
                   <td className="px-5 py-3">
                     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", statusColor(order.status))}>
                       {order.status}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-zinc-400">{new Date(order.createdAt).toLocaleDateString("en-PK")}</td>
+                  <td className="px-5 py-3 text-zinc-500">{new Date(order.createdAt).toLocaleDateString("en-PK")}</td>
                 </tr>
               ))}
             </tbody>

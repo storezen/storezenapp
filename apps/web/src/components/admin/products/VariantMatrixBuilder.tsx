@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Plus, Trash2, ChevronDown } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,8 +30,6 @@ function generateCombinations(options: string[][]): { combo: string[]; key: stri
     sub.map((s) => ({ combo: [head, ...s.combo], key: [head, ...s.combo].join(" / ") })),
   );
 }
-
-const SAMPLE: ProductVariant[] = [];
 
 type Props = {
   value: string;
@@ -131,7 +129,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold text-zinc-600">Option groups</p>
+        <p className="text-[11px] font-semibold text-zinc-400">Option groups</p>
         <Button
           type="button"
           variant="ghost"
@@ -146,7 +144,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
 
       <div className="space-y-2">
         {groups.map((g) => (
-          <div key={g.id} className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white p-2">
+          <div key={g.id} className="flex items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-2">
             <div className="flex flex-col gap-1">
               <Input
                 placeholder="Option name"
@@ -157,7 +155,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
               <button
                 type="button"
                 onClick={() => removeGroup(g.id)}
-                className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-red-50 hover:text-red-500"
+                className="flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-red-500/20 hover:text-red-400"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -169,7 +167,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                 onChange={(e) => updateGroupValues(g.id, e.target.value)}
                 className="h-8 text-[11px]"
               />
-              <p className="mt-0.5 text-[10px] text-zinc-400">{g.values.length} option{g.values.length !== 1 ? "s" : ""}</p>
+              <p className="mt-0.5 text-[10px] text-zinc-500">{g.values.length} option{g.values.length !== 1 ? "s" : ""}</p>
             </div>
           </div>
         ))}
@@ -177,23 +175,23 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
 
       {rows.length > 0 && (
         <>
-          <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 p-2">
-            <p className="text-[11px] text-zinc-600">
+          <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-800/40 p-2">
+            <p className="text-[11px] text-zinc-400">
               <span className="font-semibold">{enabledCount}</span> / {totalCount} combinations enabled
             </p>
             <button
               type="button"
               onClick={toggleAll}
-              className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+              className="text-[11px] font-medium text-zinc-500 hover:text-zinc-200"
             >
               {allSelected ? "Disable all" : "Enable all"}
             </button>
           </div>
 
-          <div className="max-h-64 overflow-auto rounded-lg border border-zinc-200">
+          <div className="max-h-64 overflow-auto rounded-lg border border-zinc-800">
             <table className="w-full text-[11px]">
               <thead>
-                <tr className="border-b border-zinc-100 bg-zinc-50">
+                <tr className="border-b border-zinc-800 bg-zinc-800/40">
                   <th className="sticky top-0 w-8 px-2 py-1.5 text-left">
                     <input
                       type="checkbox"
@@ -203,13 +201,13 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                     />
                   </th>
                   {groups.map((g) => (
-                    <th key={g.id} className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-left font-semibold text-zinc-500">
+                    <th key={g.id} className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-left font-semibold text-zinc-400">
                       {g.name || "Option"}
                     </th>
                   ))}
-                  <th className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-right font-semibold text-zinc-500">Price</th>
-                  <th className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-right font-semibold text-zinc-500">Stock</th>
-                  <th className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-right font-semibold text-zinc-500">SKU</th>
+                  <th className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-right font-semibold text-zinc-400">Price</th>
+                  <th className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-right font-semibold text-zinc-400">Stock</th>
+                  <th className="sticky top-0 whitespace-nowrap px-2 py-1.5 text-right font-semibold text-zinc-400">SKU</th>
                 </tr>
               </thead>
               <tbody>
@@ -217,7 +215,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                   const cell = parsed.get(r.key);
                   const enabled = Boolean(cell);
                   return (
-                    <tr key={r.key} className={cn("border-b border-zinc-50", !enabled && "opacity-50")}>
+                    <tr key={r.key} className={cn("border-b border-zinc-800", !enabled && "opacity-50")}>
                       <td className="px-2 py-1.5">
                         <input
                           type="checkbox"
@@ -227,10 +225,10 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                         />
                       </td>
                       {r.combo.map((v, i) => (
-                        <td key={i} className="whitespace-nowrap px-2 py-1.5 text-zinc-700">{v}</td>
+                        <td key={i} className="whitespace-nowrap px-2 py-1.5 text-zinc-300">{v}</td>
                       ))}
                       {[...Array(Math.max(0, groups.length - r.combo.length))].map((_, i) => (
-                        <td key={`empty-${i}`} className="px-2 py-1.5 text-zinc-300">—</td>
+                        <td key={`empty-${i}`} className="px-2 py-1.5 text-zinc-600">—</td>
                       ))}
                       <td className="px-1 py-1.5">
                         <input
@@ -239,7 +237,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                           value={cell?.price ?? basePrice}
                           onChange={(e) => updateCell(r.key, "price", e.target.value)}
                           placeholder={basePrice || "0"}
-                          className="w-full rounded border border-zinc-200 bg-white px-1.5 py-1 text-right text-[11px] focus:outline-none focus:ring-1 focus:ring-slate-400 disabled:bg-zinc-50"
+                          className="w-full rounded border border-zinc-800 bg-zinc-900/60 px-1.5 py-1 text-right text-[11px] text-zinc-300 focus:outline-none focus:ring-1 focus:ring-zinc-500 disabled:bg-zinc-800/60"
                         />
                       </td>
                       <td className="px-1 py-1.5">
@@ -249,7 +247,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                           value={cell?.stock ?? baseStock}
                           onChange={(e) => updateCell(r.key, "stock", e.target.value)}
                           placeholder={baseStock || "0"}
-                          className="w-full rounded border border-zinc-200 bg-white px-1.5 py-1 text-right text-[11px] focus:outline-none focus:ring-1 focus:ring-slate-400 disabled:bg-zinc-50"
+                          className="w-full rounded border border-zinc-800 bg-zinc-900/60 px-1.5 py-1 text-right text-[11px] text-zinc-300 focus:outline-none focus:ring-1 focus:ring-zinc-500 disabled:bg-zinc-800/60"
                         />
                       </td>
                       <td className="px-1 py-1.5">
@@ -259,7 +257,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
                           value={cell?.sku ?? ""}
                           onChange={(e) => updateCell(r.key, "sku", e.target.value)}
                           placeholder="—"
-                          className="w-full rounded border border-zinc-200 bg-white px-1.5 py-1 text-right text-[11px] focus:outline-none focus:ring-1 focus:ring-slate-400 disabled:bg-zinc-50"
+                          className="w-full rounded border border-zinc-800 bg-zinc-900/60 px-1.5 py-1 text-right text-[11px] text-zinc-300 focus:outline-none focus:ring-1 focus:ring-zinc-500 disabled:bg-zinc-800/60"
                         />
                       </td>
                     </tr>
@@ -269,11 +267,11 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
             </table>
           </div>
 
-          <details className="text-[11px] text-zinc-400">
-            <summary className="cursor-pointer font-medium text-zinc-500 hover:text-zinc-700">
+          <details className="text-[11px] text-zinc-500">
+            <summary className="cursor-pointer font-medium text-zinc-500 hover:text-zinc-300">
               View JSON output
             </summary>
-            <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-zinc-200 bg-zinc-50 p-2 font-mono text-[10px] text-zinc-600">
+            <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-zinc-800 bg-zinc-900/60 p-2 font-mono text-[10px] text-zinc-400">
               {value || "[]"}
             </pre>
           </details>
@@ -281,7 +279,7 @@ export function VariantMatrixBuilder({ value, onChange, basePrice, baseStock }: 
       )}
 
       {rows.length === 0 && (
-        <p className="rounded-lg border border-dashed border-zinc-200 bg-zinc-50/50 py-6 text-center text-[11px] text-zinc-400">
+        <p className="rounded-lg border border-dashed border-zinc-800 bg-zinc-800/20 py-6 text-center text-[11px] text-zinc-500">
           Add option groups above to generate variant combinations.
         </p>
       )}

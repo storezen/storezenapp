@@ -48,6 +48,9 @@ function setTokens(token: string, refreshToken: string) {
 function clearTokens() {
   localStorage.removeItem("token");
   localStorage.removeItem("refreshToken");
+  if (typeof document !== "undefined") {
+    document.cookie = "admin_token=; path=/; max-age=0";
+  }
 }
 
 async function refreshToken(): Promise<string | null> {

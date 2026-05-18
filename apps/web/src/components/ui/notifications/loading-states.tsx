@@ -71,7 +71,7 @@ export function useLoading() {
 
 // ── Loading Overlay Component ───────────────────────────────────────────────────
 
-export function GlobalLoadingOverlay() {
+export function GlobalLoadingOverlay({ variant = "light" }: { variant?: "light" | "dark" }) {
   const { loaders, isLoading } = useLoading();
 
   if (!isLoading) return null;
@@ -79,11 +79,14 @@ export function GlobalLoadingOverlay() {
   const currentLoader = loaders[loaders.length - 1];
 
   return (
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center bg-white/80 backdrop-blur-sm">
+    <div className={cn(
+      "fixed inset-0 z-[9990] flex items-center justify-center backdrop-blur-sm",
+      variant === "dark" ? "bg-zinc-950/80" : "bg-white/80"
+    )}>
       <div className="flex flex-col items-center gap-3">
         <div className="w-12 h-12 rounded-full border-4 border-emerald-200 border-t-emerald-500 animate-spin" />
         {currentLoader?.message && (
-          <p className="text-sm text-zinc-600 font-medium">{currentLoader.message}</p>
+          <p className={cn("text-sm font-medium", variant === "dark" ? "text-zinc-400" : "text-zinc-600")}>{currentLoader.message}</p>
         )}
       </div>
     </div>

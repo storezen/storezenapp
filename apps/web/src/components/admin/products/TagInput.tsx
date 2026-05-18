@@ -11,9 +11,6 @@ type Props = {
   className?: string;
 };
 
-/**
- * Comma-style tags; shows datalist of existing tags from the catalog.
- */
 export function TagInput({ value, onChange, placeholder, suggestions, className }: Props) {
   const [open, setOpen] = useState(false);
   const listId = "tag-suggestions";
@@ -23,7 +20,7 @@ export function TagInput({ value, onChange, placeholder, suggestions, className 
     <div className={cn("space-y-1", className)}>
       <input
         list={listId}
-        className="w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-[12px] text-zinc-800"
+        className="w-full rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 text-[12px] text-zinc-300 placeholder-zinc-500"
         placeholder={placeholder ?? "e.g. smartwatch, gift, new"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -31,7 +28,7 @@ export function TagInput({ value, onChange, placeholder, suggestions, className 
         onBlur={() => setOpen(false)}
       />
       {open && uniq.length > 0 ? (
-        <p className="text-[10px] text-zinc-400">Tip: pick a suggestion or type and separate with commas.</p>
+        <p className="text-[10px] text-zinc-500">Tip: pick a suggestion or type and separate with commas.</p>
       ) : null}
       <datalist id={listId}>
         {uniq.map((s) => (
