@@ -32,12 +32,17 @@ export function requirePermission(permission: Permission) {
         return res.status(401).json({ error: "UNAUTHORIZED", message: "Authentication required" });
       }
 
-      // Tenant check
-      if (!req.tenant) {
+      // Admin bypass store-level RBAC entirely
+      if (req.user.isAdmin) {
+        return next();
+      }
+
+      // Tenant check — fall back to req.user.storeId when subdomain/x-store-slug unavailable
+      const storeId = req.tenant?.storeId ?? req.user.storeId;
+      if (!storeId) {
         return res.status(400).json({ error: "TENANT_REQUIRED", message: "Store context required" });
       }
 
-      const { storeId } = req.tenant;
       const { id: userId, role } = req.user;
 
       // Owner has all permissions
@@ -89,11 +94,15 @@ export function requireRole(...allowedRoles: Role[]) {
         return res.status(401).json({ error: "UNAUTHORIZED", message: "Authentication required" });
       }
 
-      if (!req.tenant) {
+      if (req.user.isAdmin) {
+        return next();
+      }
+
+      const storeId = req.tenant?.storeId ?? req.user.storeId;
+      if (!storeId) {
         return res.status(400).json({ error: "TENANT_REQUIRED", message: "Store context required" });
       }
 
-      const { storeId } = req.tenant;
       const { id: userId } = req.user;
 
       // Check store_users table
