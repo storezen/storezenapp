@@ -355,18 +355,34 @@ export async function adminLogin(email: string, password: string) {
     throw new Error("Invalid email or password");
   }
 
+  // Check if admin owns a store
+  const [store] = await db
+    .select({ id: storesTable.id })
+    .from(storesTable)
+    .where(eq(storesTable.userId, user.id))
+    .limit(1);
+
+  const storeId = store?.id ?? null;
+
   const token = generateToken({
     userId: user.id,
     email: user.email,
-    storeId: null,
-    role: null,
+    storeId,
+    role: storeId ? "owner" : null,
     plan: "admin",
   });
 
   const refreshToken = await issueRefreshToken(user.id);
 
   return {
-    user: { id: user.id, name: user.name, email: user.email, plan: "admin", isAdmin: true },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      plan: "admin",
+      isAdmin: true,
+      storeId,
+    },
     token,
     refreshToken,
   };
