@@ -24,10 +24,13 @@
 | `(merchant)/account/*` | `/account`, `/orders`, `/products`, `/customers`, `/analytics`, `/reports`, `/homepage`, `/theme`, `/team`, `/developers`, `/billing`, `/settings` | Light | Protected (merchant) |
 | `admin/` | `/admin`, `/admin/login`, `/admin/stores`, `/admin/users`, `/admin/orders`, `/admin/products`, `/admin/cms`, `/admin/billing`, `/admin/analytics`, `/admin/notifications`, `/admin/integrations`, `/admin/logs`, `/admin/feature-flags`, `/admin/settings` | Dark | Protected (admin only) |
 
-## Theme Rules
-- **Admin pages**: `bg-zinc-950` background, `bg-zinc-900/60` cards, `border-zinc-800` borders, `text-zinc-100` headings, `text-zinc-400` secondary text, `bg-zinc-800/40` table headers
-- **Merchant/storefront pages**: White/light theme (`bg-white`, `border-zinc-200`, `text-zinc-900`)
-- **Marketing pages**: Light theme, brand colors
+## Theme System (Dark Mode)
+- **Strategy**: `darkMode: "class"` in tailwind.config. `<html>` gets `dark` class via `ThemeProvider`
+- **Toggle**: Sun/Moon icon in admin header + merchant account header. Persists in localStorage (`storezen_theme`)
+- **Global CSS Overrides**: `globals.css` has `.dark .bg-white`, `.dark .text-zinc-900` etc. — no component changes needed for merchant/marketing pages
+- **Shared UI components** (Input, Button, Card, Dialog, Skeleton) have explicit `dark:` variants
+- **Admin pages**: Explicit dark classes (`bg-zinc-950`, `bg-zinc-900/60`, etc.) + `dark` class activation
+- **Merchant/storefront/marketing pages**: Light classes auto-dark via CSS overrides when `dark` class active
 - **Admin sidebar**: 12 modules in 3 sections (Main/Operations/System), collapsible, `bg-zinc-900/60`, dark logo `bg-zinc-800`
 
 ## Tech Stack
