@@ -120,6 +120,17 @@ export async function seedDemoStore(storeName = "Demo Store") {
   logger.info({ store: storeSlug, products: products.length }, "Demo store seeded");
 }
 
+/** Idempotent seed — ensures admin + demo store */
+export async function seedDatabase() {
+  await ensureAdminUser();
+  const existing = await countStores();
+  if (existing > 0) {
+    logger.warn({ stores: existing }, "Database already has data. Skipping demo seed.");
+    return;
+  }
+  await seedDemoStore();
+}
+
 /** CLI runner */
 async function main() {
   const existing = await countStores();
