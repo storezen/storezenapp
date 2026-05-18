@@ -327,6 +327,40 @@ export async function resetPassword(token: string, newPassword: string) {
   return { message: "Password has been reset successfully" };
 }
 
+/** Dedicated admin login — no store context needed, validates plan="admin" */
+export async function adminLogin(email: string, password: string) {
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(and(eq(usersTable.email, email), eq(usersTable.plan, "admin")))
+    .limit(1);
+
+  if (!user) {
+    throw new Error("Invalid email or password");
+  }
+
+  const ok = await bcrypt.compare(password, user.password);
+  if (!ok) {
+    throw new Error("Invalid email or password");
+  }
+
+  const token = generateToken({
+    userId: user.id,
+    email: user.email,
+    storeId: null,
+    role: null,
+    plan: "admin",
+  });
+
+  const refreshToken = await issueRefreshToken(user.id);
+
+  return {
+    user: { id: user.id, name: user.name, email: user.email, plan: "admin", isAdmin: true },
+    token,
+    refreshToken,
+  };
+}
+
 export async function updateProfile(userId: string, data: { name?: string; email?: string }) {
   const [existing] = await db
     .select()

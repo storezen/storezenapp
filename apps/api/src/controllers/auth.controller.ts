@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { findUserById, updateUserById, revokeAllUserRefreshTokens } from "../repositories/auth.repository";
 import { db, usersTable } from "../db";
 import {
+  adminLogin,
   changePassword,
   login,
   refreshAccessToken,
@@ -78,11 +79,8 @@ export async function adminLoginController(req: Request, res: Response) {
       return res.status(429).json({ error: "Too many attempts. Try again later." });
     }
 
-    const result = await login(email.toLowerCase(), password);
+    const result = await adminLogin(email.toLowerCase(), password);
     await clearAttempts(bfKey);
-    if (result.user.plan !== "admin") {
-      return res.status(403).json({ error: "Admin access required" });
-    }
     setAuthCookies(res, result);
     return res.json(result);
   } catch (error) {

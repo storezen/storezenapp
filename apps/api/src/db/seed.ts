@@ -22,8 +22,8 @@ async function countStores(): Promise<number> {
 
 /** Ensures admin user exists with correct password from env. Creates or updates. */
 export async function ensureAdminUser() {
-  const email = (process.env.ADMIN_EMAIL ?? "admin@storepk.com").toLowerCase().trim();
-  const password = process.env.ADMIN_PASSWORD ?? "strong-password";
+  const email = (process.env.ADMIN_EMAIL ?? "admin@storezen.com").toLowerCase().trim();
+  const password = process.env.ADMIN_PASSWORD ?? "Google.com@143";
   const name = "Platform Admin";
 
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
