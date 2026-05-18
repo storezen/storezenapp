@@ -1,8 +1,8 @@
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-// Load .env manually BEFORE any imports that need it (ESM hoists static imports)
 const envPath = path.resolve(process.cwd(), ".env");
 if (existsSync(envPath)) {
   const envContent = readFileSync(envPath, "utf-8");
@@ -20,8 +20,6 @@ if (existsSync(envPath)) {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Dynamic import to ensure env is loaded first
-const { migrate } = await import("drizzle-orm/node-postgres/migrator");
 const { sql } = await import("drizzle-orm");
 const { logger } = await import("../lib/logger");
 const { db, pool } = await import("./index");
@@ -39,30 +37,74 @@ function findMigrationsFolder(): string {
 
 export async function runMigrations(): Promise<void> {
   const migrationsFolder = findMigrationsFolder();
-  logger.info({ migrationsFolder }, "Running Drizzle migrations");
+  const journalPath = path.resolve(migrationsFolder, "meta/_journal.json");
 
-  const attempt = async () => migrate(db, { migrationsFolder });
-
-  try {
-    await attempt();
-    logger.info("Drizzle migrations completed successfully");
+  if (!existsSync(journalPath)) {
+    logger.warn({ journalPath }, "No migration journal found — skipping");
     return;
-  } catch (err) {
-    logger.warn({ err }, "Initial migration failed — stale tables detected, purging and retrying");
   }
 
-  // Stale database from a previous schema. Drop everything so CREATE TABLE won't fail.
-  await db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
-  await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
-  await db.execute(sql`CREATE SCHEMA public`);
+  const journal = JSON.parse(readFileSync(journalPath, "utf-8"));
 
-  try {
-    await attempt();
-    logger.info("Drizzle migrations completed successfully (clean slate)");
-  } catch (err) {
-    logger.error({ err, migrationsFolder }, "Drizzle migrations failed after cleanup");
-    throw err;
+  await db.execute(sql`CREATE SCHEMA IF NOT EXISTS drizzle`);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS drizzle.__drizzle_migrations (
+      id SERIAL PRIMARY KEY,
+      hash text NOT NULL,
+      created_at bigint
+    )
+  `);
+
+  const rows = await db.execute(
+    sql`SELECT created_at FROM drizzle.__drizzle_migrations ORDER BY created_at DESC LIMIT 1`
+  );
+  const rawRows = rows as unknown as { rows: { created_at: number }[] };
+  const lastAppliedAt = Number(rawRows?.rows?.[0]?.created_at ?? 0);
+
+  for (const entry of journal.entries) {
+    if (entry.when <= lastAppliedAt) continue;
+
+    const sqlPath = path.resolve(migrationsFolder, `${entry.tag}.sql`);
+    if (!existsSync(sqlPath)) {
+      logger.warn({ tag: entry.tag }, "Migration SQL file not found — skipping");
+      continue;
+    }
+
+    const content = readFileSync(sqlPath, "utf-8");
+    const hash = createHash("sha256").update(content).digest("hex");
+
+    const parts = content
+      .split(/--->?\s+statement-breakpoint/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    for (const stmt of parts) {
+      try {
+        await db.execute(sql.raw(stmt));
+      } catch (e: unknown) {
+        const msg =
+          (e as { cause?: { message?: string }; message?: string })?.cause?.message ??
+          (e as { message?: string })?.message ??
+          "";
+        if (
+          msg.includes("already exists") ||
+          msg.includes("duplicate key") ||
+          msg.includes("duplicate column")
+        ) {
+          continue;
+        }
+        logger.error({ err: msg, stmt: stmt.slice(0, 100) }, "Migration statement failed");
+        throw e;
+      }
+    }
+
+    await db.execute(
+      sql`INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES (${hash}, ${entry.when})`
+    );
+    logger.info({ tag: entry.tag }, "Migration applied");
   }
+
+  logger.info("Drizzle migrations completed");
 }
 
 async function runCli() {
