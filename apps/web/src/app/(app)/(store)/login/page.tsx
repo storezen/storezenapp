@@ -24,8 +24,8 @@ export default function LoginPage() {
     try {
       setLoading(true);
       setError("");
-      const user = await login(email, password);
-      router.push(user?.plan === "admin" ? "/admin" : "/account");
+      await login(email, password);
+      router.push("/account");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
