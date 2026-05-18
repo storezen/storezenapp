@@ -199,9 +199,14 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
 
-// CSRF protection on state-changing API routes (skip for auth endpoints)
+// CSRF protection on state-changing API routes
+// Skip for: auth, GET/HEAD/OPTIONS, and Bearer-token requests (token auth is immune to CSRF)
 app.use("/api", (req, res, next) => {
   if (req.path.startsWith("/auth/") || req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+    return next();
+  }
+  // Bearer token auth is not susceptible to CSRF (cross-origin attackers cannot set custom headers)
+  if (req.headers.authorization?.startsWith("Bearer ")) {
     return next();
   }
   csrfProtection(req, res, next);
