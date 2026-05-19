@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { parseVariantsJson } from "../lib/variants";
 import { pool, db, ordersTable, productsTable } from "../db";
+import { couponsTable } from "../db/schema";
 
 type OrderFilters = {
   status?: string;
@@ -142,12 +143,11 @@ export async function getOrderStats(storeId: string) {
 
 export async function findProductsByIds(storeId: string, ids: string[]) {
   if (ids.length === 0) return [];
-  const placeholders = ids.map((_, i) => `$${i + 2}`);
-  const raw = await pool.query(
-    `SELECT * FROM "products" WHERE "store_id" = $1 AND "id" IN (${placeholders.join(", ")})`,
-    [storeId, ...ids],
-  );
-  return raw.rows;
+  const rows = await db
+    .select()
+    .from(productsTable)
+    .where(and(eq(productsTable.storeId, storeId), inArray(productsTable.id, ids)));
+  return rows;
 }
 
 export async function reduceProductStock(productId: string, qty: number) {
@@ -169,11 +169,12 @@ export async function reduceProductOrVariantStock(productId: string, qty: number
 }
 
 export async function findValidCoupon(storeId: string, code: string) {
-  const raw = await pool.query(
-    `SELECT * FROM "coupons" WHERE "store_id" = $1 AND "code" = $2 AND "is_active" = true LIMIT 1`,
-    [storeId, code],
-  );
-  return raw.rows?.[0] ?? null;
+  const [coupon] = await db
+    .select()
+    .from(couponsTable)
+    .where(and(eq(couponsTable.storeId, storeId), eq(couponsTable.code, code), eq(couponsTable.isActive, true)))
+    .limit(1);
+  return coupon ?? null;
 }
 
 export async function incrementCouponUsedCount(couponId: string) {
