@@ -33,6 +33,10 @@ router.get("/admin/products", listAllProductsController);
 router.get("/admin/settings", getPlatformSettingsController);
 router.put("/admin/settings", updatePlatformSettingsController);
 router.get("/admin/logs", getAuditLogsController);
+router.get("/admin/ping", (_req, res) => {
+  res.json({ pong: true });
+});
+
 router.get("/admin/feature-flags", listFeatureFlagsController);
 router.post("/admin/feature-flags", createFeatureFlagController);
 router.patch("/admin/feature-flags/:id", updateFeatureFlagController);
