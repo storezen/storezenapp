@@ -275,18 +275,64 @@ export async function findProductById(id: string) {
 }
 
 export async function createProduct(data: typeof productsTable.$inferInsert) {
-  const [product] = await db.insert(productsTable).values(data).returning();
-  return product;
+  const raw = await db.execute(sql`
+    INSERT INTO "products" (
+      "id", "store_id", "name", "slug", "description",
+      "price", "sale_price", "cost_price", "stock", "low_stock_threshold",
+      "images", "variants", "urdu_description", "tiktok_caption", "whatsapp_text",
+      "meta_title", "meta_desc", "category", "tags",
+      "is_active", "is_featured", "is_draft", "vendor", "product_type",
+      "sku", "barcode", "track_inventory", "sort_order", "publish_at"
+    ) VALUES (
+      ${data.id}, ${data.storeId}, ${data.name}, ${data.slug}, ${data.description},
+      ${data.price}, ${data.salePrice}, ${data.costPrice}, ${data.stock}, ${data.lowStockThreshold},
+      ${data.images}, ${data.variants}, ${data.urduDescription}, ${data.tiktokCaption}, ${data.whatsappText},
+      ${data.metaTitle}, ${data.metaDesc}, ${data.category}, ${data.tags},
+      ${data.isActive}, ${data.isFeatured}, ${data.isDraft}, ${data.vendor}, ${data.productType},
+      ${data.sku}, ${data.barcode}, ${data.trackInventory}, ${data.sortOrder}, ${data.publishAt}
+    ) RETURNING *
+  `);
+  return raw.rows?.[0] as typeof productsTable.$inferSelect;
 }
 
 export async function updateProduct(id: string, data: Partial<typeof productsTable.$inferInsert>) {
-  const [product] = await db.update(productsTable).set(data).where(eq(productsTable.id, id)).returning();
-  return product ?? null;
+  const pairs: any[] = [];
+  if (data.name !== undefined) pairs.push(sql`"name" = ${data.name}`);
+  if (data.slug !== undefined) pairs.push(sql`"slug" = ${data.slug}`);
+  if (data.description !== undefined) pairs.push(sql`"description" = ${data.description}`);
+  if (data.price !== undefined) pairs.push(sql`"price" = ${data.price}`);
+  if (data.salePrice !== undefined) pairs.push(sql`"sale_price" = ${data.salePrice}`);
+  if (data.costPrice !== undefined) pairs.push(sql`"cost_price" = ${data.costPrice}`);
+  if (data.stock !== undefined) pairs.push(sql`"stock" = ${data.stock}`);
+  if (data.lowStockThreshold !== undefined) pairs.push(sql`"low_stock_threshold" = ${data.lowStockThreshold}`);
+  if (data.images !== undefined) pairs.push(sql`"images" = ${data.images}`);
+  if (data.variants !== undefined) pairs.push(sql`"variants" = ${data.variants}`);
+  if (data.category !== undefined) pairs.push(sql`"category" = ${data.category}`);
+  if (data.tags !== undefined) pairs.push(sql`"tags" = ${data.tags}`);
+  if (data.isActive !== undefined) pairs.push(sql`"is_active" = ${data.isActive}`);
+  if (data.isFeatured !== undefined) pairs.push(sql`"is_featured" = ${data.isFeatured}`);
+  if (data.isDraft !== undefined) pairs.push(sql`"is_draft" = ${data.isDraft}`);
+  if (data.vendor !== undefined) pairs.push(sql`"vendor" = ${data.vendor}`);
+  if (data.sku !== undefined) pairs.push(sql`"sku" = ${data.sku}`);
+  if (data.barcode !== undefined) pairs.push(sql`"barcode" = ${data.barcode}`);
+  if (data.trackInventory !== undefined) pairs.push(sql`"track_inventory" = ${data.trackInventory}`);
+  if (data.sortOrder !== undefined) pairs.push(sql`"sort_order" = ${data.sortOrder}`);
+  if (data.publishAt !== undefined) pairs.push(sql`"publish_at" = ${data.publishAt}`);
+  if (data.urduDescription !== undefined) pairs.push(sql`"urdu_description" = ${data.urduDescription}`);
+  if (data.tiktokCaption !== undefined) pairs.push(sql`"tiktok_caption" = ${data.tiktokCaption}`);
+  if (data.whatsappText !== undefined) pairs.push(sql`"whatsapp_text" = ${data.whatsappText}`);
+  if (data.metaTitle !== undefined) pairs.push(sql`"meta_title" = ${data.metaTitle}`);
+  if (data.metaDesc !== undefined) pairs.push(sql`"meta_desc" = ${data.metaDesc}`);
+  pairs.push(sql`"created_at" = COALESCE("created_at", now())`);
+  const raw = await db.execute(sql`
+    UPDATE "products" SET ${sql.join(pairs, sql`, `)} WHERE "id" = ${id} RETURNING *
+  `);
+  return (raw.rows?.[0] ?? null) as typeof productsTable.$inferSelect | null;
 }
 
 export async function deleteProduct(id: string) {
-  const [product] = await db.delete(productsTable).where(eq(productsTable.id, id)).returning();
-  return product ?? null;
+  const raw = await db.execute(sql`DELETE FROM "products" WHERE "id" = ${id} RETURNING *`);
+  return (raw.rows?.[0] ?? null) as typeof productsTable.$inferSelect | null;
 }
 
 export async function listLowStockProducts(storeId: string, threshold?: number) {
