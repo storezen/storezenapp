@@ -49,7 +49,7 @@ router.use(apiLimiter);
 // ============================================
 // ADMIN ROUTES — BEFORE tenant/auth (platform admin has no store)
 // ============================================
-router.use("/admin", authenticate, requirePlatformAdmin, adminRouter);
+router.use("/admin", authenticate, requirePlatformAdmin(), adminRouter);
 
 // ============================================
 // PUBLIC ROUTES - No auth required
