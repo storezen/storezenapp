@@ -152,6 +152,7 @@ export function CartDrawer({ open, onClose }: Props) {
                         <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
                           <div>
                             <p className="line-clamp-2 text-[13px] font-semibold leading-tight text-zinc-900">{item.name}</p>
+                            {item.variantName && <p className="text-[11px] text-zinc-400">{item.variantName}</p>}
                             <p className="mt-0.5 text-[12px] text-zinc-500">
                               {formatCurrency(item.price)} × {item.qty}
                             </p>
