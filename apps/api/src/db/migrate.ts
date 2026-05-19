@@ -25,14 +25,17 @@ const { logger } = await import("../lib/logger");
 const { db, pool } = await import("./index");
 
 function findMigrationsFolder(): string {
-  const fromDist = path.resolve(__dirname, "../drizzle");
-  if (existsSync(fromDist)) return fromDist;
-  const fromCwd = path.resolve(process.cwd(), "drizzle");
-  if (existsSync(fromCwd)) return fromCwd;
-  const fromRender = path.resolve(process.cwd(), "apps/api/drizzle");
-  if (existsSync(fromRender)) return fromRender;
+  const candidates = [
+    path.resolve(__dirname, "drizzle"),     // inside dist/ (build copies here)
+    path.resolve(__dirname, "../drizzle"),  // sibling of dist/
+    path.resolve(process.cwd(), "drizzle"), // project root
+    path.resolve(process.cwd(), "apps/api/drizzle"), // monorepo source
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
   logger.warn("Could not find drizzle migrations folder, falling back to cwd/drizzle");
-  return fromCwd;
+  return path.resolve(process.cwd(), "drizzle");
 }
 
 export async function runMigrations(): Promise<void> {
