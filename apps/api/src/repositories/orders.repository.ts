@@ -143,10 +143,12 @@ export async function getOrderStats(storeId: string) {
 
 export async function findProductsByIds(storeId: string, ids: string[]) {
   if (ids.length === 0) return [];
-  const phs = ids.map((_, i) => `$${i + 1}`);
-  const text = `SELECT * FROM "products" WHERE "id" IN (${phs.join(", ")})`;
-  const raw = await pool.query(text, ids);
-  return raw.rows;
+  const rows: any[] = [];
+  for (const id of ids) {
+    const raw = await pool.query(`SELECT * FROM "products" WHERE "id" = $1 AND "store_id" = $2 LIMIT 1`, [id, storeId]);
+    if (raw.rows.length > 0) rows.push(raw.rows[0]);
+  }
+  return rows;
 }
 
 export async function reduceProductStock(productId: string, qty: number) {
