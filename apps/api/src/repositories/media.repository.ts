@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db, pool } from "../db";
 import { mediaTable } from "../db/schema";
 import { eq, and, desc, ilike, sql } from "drizzle-orm";
 
@@ -17,20 +17,11 @@ export async function createMediaEntry(data: {
   height?: number | null;
   folder?: string | null;
 }) {
-  const [row] = await db.insert(mediaTable).values({
-    storeId: data.storeId,
-    userId: data.userId,
-    url: data.url,
-    publicId: data.publicId ?? null,
-    filename: data.filename,
-    originalName: data.originalName,
-    mimeType: data.mimeType,
-    size: data.size,
-    width: data.width ?? null,
-    height: data.height ?? null,
-    folder: data.folder ?? null,
-  }).returning();
-  return row;
+  const result = await pool.query(
+    `INSERT INTO "media" ("store_id", "user_id", "url", "public_id", "filename", "original_name", "mime_type", "size", "width", "height", "folder") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+    [data.storeId, data.userId, data.url, data.publicId ?? null, data.filename, data.originalName, data.mimeType, data.size, data.width ?? null, data.height ?? null, data.folder ?? null],
+  );
+  return result.rows[0];
 }
 
 export async function getMediaByStore(storeId: string, opts?: {
@@ -72,14 +63,15 @@ export async function getMediaById(id: string) {
 }
 
 export async function deleteMedia(id: string, storeId: string) {
-  await db.delete(mediaTable).where(and(eq(mediaTable.id, id), eq(mediaTable.storeId, storeId)));
+  await pool.query(
+    `DELETE FROM "media" WHERE "id" = $1 AND "store_id" = $2`,
+    [id, storeId],
+  );
 }
 
 export async function bulkDeleteMedia(ids: string[], storeId: string) {
-  await db.delete(mediaTable).where(
-    and(
-      sql`${mediaTable.id} = ANY(${ids})`,
-      eq(mediaTable.storeId, storeId),
-    ),
+  await pool.query(
+    `DELETE FROM "media" WHERE "id" = ANY($1) AND "store_id" = $2`,
+    [ids, storeId],
   );
 }

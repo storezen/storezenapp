@@ -1,6 +1,6 @@
 import { eq, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { db, shipmentsTable, storesTable, ordersTable, orderStatusHistoryTable } from "../../db";
+import { pool, db, shipmentsTable, storesTable, ordersTable, orderStatusHistoryTable } from "../../db";
 import { logger } from "../../lib/logger";
 import { getShippingService } from "./index";
 import { emitOrderEvent } from "../eventBus";
@@ -81,14 +81,10 @@ export async function syncAllShipmentStatuses(): Promise<{ scanned: number; upda
         continue;
       }
       const prevShipmentStatus = shipment.status;
-      await db
-        .update(shipmentsTable)
-        .set({
-          status: tracked.status,
-          rawStatus: tracked as unknown as Record<string, unknown>,
-          updatedAt: new Date(),
-        })
-        .where(eq(shipmentsTable.id, shipment.id));
+      await pool.query(
+        `UPDATE shipments SET status = $1, raw_status = $2, updated_at = $3 WHERE id = $4 RETURNING *`,
+        [tracked.status, JSON.stringify(tracked), new Date(), shipment.id]
+      );
       updated += 1;
 
       // Propagate shipment status to order status if terminal
@@ -100,19 +96,14 @@ export async function syncAllShipmentStatuses(): Promise<{ scanned: number; upda
           .limit(1);
         if (order && order.orderStatus !== "delivered") {
           const prevOrderStatus = order.orderStatus ?? "new";
-          await db
-            .update(ordersTable)
-            .set({ orderStatus: "delivered", updatedAt: new Date() })
-            .where(eq(ordersTable.id, shipment.orderId));
-          await db.insert(orderStatusHistoryTable).values({
-            id: randomUUID(),
-            orderId: shipment.orderId,
-            storeId: shipment.storeId,
-            previousStatus: prevOrderStatus,
-            nextStatus: "delivered",
-            changedBy: "system",
-            actorType: "system",
-          });
+          await pool.query(
+            `UPDATE orders SET order_status = $1, updated_at = $2 WHERE id = $3 RETURNING *`,
+            ["delivered", new Date(), shipment.orderId]
+          );
+          await pool.query(
+            `INSERT INTO order_status_history (id, order_id, store_id, previous_status, next_status, changed_by, actor_type) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+            [randomUUID(), shipment.orderId, shipment.storeId, prevOrderStatus, "delivered", "system", "system"]
+          );
           emitOrderEvent(shipment.orderId, shipment.storeId, "order_delivered", prevOrderStatus, "delivered", {
             updatedBy: "system",
             actorType: "system",
@@ -130,19 +121,14 @@ export async function syncAllShipmentStatuses(): Promise<{ scanned: number; upda
           .limit(1);
         if (order && order.orderStatus !== "returned") {
           const prevOrderStatus = order.orderStatus ?? "new";
-          await db
-            .update(ordersTable)
-            .set({ orderStatus: "returned", updatedAt: new Date() })
-            .where(eq(ordersTable.id, shipment.orderId));
-          await db.insert(orderStatusHistoryTable).values({
-            id: randomUUID(),
-            orderId: shipment.orderId,
-            storeId: shipment.storeId,
-            previousStatus: prevOrderStatus,
-            nextStatus: "returned",
-            changedBy: "system",
-            actorType: "system",
-          });
+          await pool.query(
+            `UPDATE orders SET order_status = $1, updated_at = $2 WHERE id = $3 RETURNING *`,
+            ["returned", new Date(), shipment.orderId]
+          );
+          await pool.query(
+            `INSERT INTO order_status_history (id, order_id, store_id, previous_status, next_status, changed_by, actor_type) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+            [randomUUID(), shipment.orderId, shipment.storeId, prevOrderStatus, "returned", "system", "system"]
+          );
           emitOrderEvent(shipment.orderId, shipment.storeId, "order_returned", prevOrderStatus, "returned", {
             updatedBy: "system",
             actorType: "system",

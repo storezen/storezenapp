@@ -1,5 +1,5 @@
 import { and, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { analyticsEventsTable, ordersTable, productsTable, storeAnalyticsDailyTable } from "../db/schema";
 import { redis } from "../lib/cache";
 import { logger } from "../lib/logger";
@@ -36,18 +36,25 @@ export async function trackEvent(input: TrackEventInput): Promise<void> {
 export async function insertEvents(events: TrackEventInput[]): Promise<void> {
   if (events.length === 0) return;
   try {
-    await db.insert(analyticsEventsTable).values(
-      events.map((e) => ({
-        storeId: e.storeId,
-        eventType: e.eventType,
-        sessionId: e.sessionId,
-        productId: e.productId,
-        orderId: e.orderId,
-        url: e.url,
-        referrer: e.referrer,
-        userAgent: e.userAgent,
-        metadata: e.metadata ?? null,
-      })),
+    const valueRows = events.map((_, i) => {
+      const base = i * 9;
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9})`;
+    });
+    const params = events.flatMap((e) => [
+      e.storeId,
+      e.eventType,
+      e.sessionId,
+      e.productId ?? null,
+      e.orderId ?? null,
+      e.url ?? null,
+      e.referrer ?? null,
+      e.userAgent ?? null,
+      e.metadata ? JSON.stringify(e.metadata) : null,
+    ]);
+
+    await pool.query(
+      `INSERT INTO "analytics_events" ("store_id", "event_type", "session_id", "product_id", "order_id", "url", "referrer", "user_agent", "metadata") VALUES ${valueRows.join(", ")}`,
+      params,
     );
   } catch (err) {
     logger.error({ err, count: events.length }, "analytics batch-insert failed");
@@ -128,30 +135,10 @@ export async function rollupDaily(storeId: string): Promise<void> {
     const ordersCount = orders[0]?.count ?? 0;
     const revenueVal = Number(revenue[0]?.total ?? 0);
 
-    await db
-      .insert(storeAnalyticsDailyTable)
-      .values({
-        storeId,
-        day: today,
-        sessions: sessions.size,
-        productViews,
-        addToCarts,
-        checkouts,
-        ordersPlaced: ordersCount,
-        revenue: String(revenueVal),
-      })
-      .onConflictDoUpdate({
-        target: [storeAnalyticsDailyTable.storeId, storeAnalyticsDailyTable.day],
-        set: {
-          sessions: sql`${storeAnalyticsDailyTable.sessions} + ${sessions.size}`,
-          productViews: sql`${storeAnalyticsDailyTable.productViews} + ${productViews}`,
-          addToCarts: sql`${storeAnalyticsDailyTable.addToCarts} + ${addToCarts}`,
-          checkouts: sql`${storeAnalyticsDailyTable.checkouts} + ${checkouts}`,
-          ordersPlaced: sql`${storeAnalyticsDailyTable.ordersPlaced} + ${ordersCount}`,
-          revenue: sql`${storeAnalyticsDailyTable.revenue}::numeric + ${revenueVal}`,
-          updatedAt: new Date(),
-        },
-      });
+    await pool.query(
+      `INSERT INTO "store_analytics_daily" ("store_id", "day", "sessions", "product_views", "add_to_carts", "checkouts", "orders_placed", "revenue") VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT ("store_id", "day") DO UPDATE SET "sessions" = "store_analytics_daily"."sessions" + EXCLUDED."sessions", "product_views" = "store_analytics_daily"."product_views" + EXCLUDED."product_views", "add_to_carts" = "store_analytics_daily"."add_to_carts" + EXCLUDED."add_to_carts", "checkouts" = "store_analytics_daily"."checkouts" + EXCLUDED."checkouts", "orders_placed" = "store_analytics_daily"."orders_placed" + EXCLUDED."orders_placed", "revenue" = ("store_analytics_daily"."revenue"::numeric + EXCLUDED."revenue"::numeric)::text, "updated_at" = NOW()`,
+      [storeId, today, sessions.size, productViews, addToCarts, checkouts, ordersCount, String(revenueVal)],
+    );
   } catch (err) {
     logger.error({ err, storeId }, "daily rollup failed");
   }

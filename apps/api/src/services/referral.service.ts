@@ -1,21 +1,18 @@
 import { and, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { referralsTable, referralRewardsTable, influencersTable, ordersTable } from "../db/schema";
 import { logger } from "../lib/logger";
 
 // ── Referral Event Logging ──
 
 export async function trackReferralClick(storeId: string, influencerId: string, refCode: string, visitorPhone?: string) {
-  const [ref] = await db.insert(referralsTable).values({
-    id: randomUUID(),
-    storeId,
-    influencerId,
-    refCode,
-    visitorPhone: visitorPhone ?? null,
-    status: "clicked",
-  }).returning();
-  return ref;
+  const id = randomUUID();
+  const result = await pool.query(
+    `INSERT INTO referrals (id, store_id, influencer_id, ref_code, visitor_phone, status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [id, storeId, influencerId, refCode, visitorPhone ?? null, "clicked"],
+  );
+  return result.rows[0];
 }
 
 export async function trackReferralOrder(refCode: string, storeId: string, orderId: string) {
@@ -30,9 +27,10 @@ export async function trackReferralOrder(refCode: string, storeId: string, order
   });
   if (!referral) return null;
 
-  await db.update(referralsTable)
-    .set({ status: "ordered", orderId })
-    .where(eq(referralsTable.id, referral.id));
+  await pool.query(
+    `UPDATE referrals SET status = $1, order_id = $2 WHERE id = $3`,
+    ["ordered", orderId, referral.id],
+  );
 
   return referral;
 }
@@ -53,31 +51,24 @@ export async function convertReferral(orderId: string, total: number) {
 
   const commission = (total * Number(influencer.commissionPercent ?? 10)) / 100;
 
-  const [updated] = await db.update(referralsTable)
-    .set({ status: "converted" })
-    .where(eq(referralsTable.id, referral.id))
-    .returning();
+  const updatedResult = await pool.query(
+    `UPDATE referrals SET status = $1 WHERE id = $2 RETURNING *`,
+    ["converted", referral.id],
+  );
+  const [updated] = updatedResult.rows;
 
   // Issue reward
-  await db.insert(referralRewardsTable).values({
-    id: randomUUID(),
-    storeId: referral.storeId,
-    influencerId: referral.influencerId,
-    referralId: referral.id,
-    orderId,
-    type: "commission",
-    value: String(commission),
-    status: "issued",
-    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), // 1 year
-  });
+  const rewardId = randomUUID();
+  await pool.query(
+    `INSERT INTO referral_rewards (id, store_id, influencer_id, referral_id, order_id, type, value, status, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [rewardId, referral.storeId, referral.influencerId, referral.id, orderId, "commission", String(commission), "issued", new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)],
+  );
 
   // Update influencer totals
-  await db.update(influencersTable)
-    .set({
-      totalOrders: sql`${influencersTable.totalOrders} + 1`,
-      totalCommission: sql`${Number(influencer.totalCommission ?? 0) + commission}::text`,
-    })
-    .where(eq(influencersTable.id, referral.influencerId));
+  await pool.query(
+    `UPDATE influencers SET total_orders = total_orders + 1, total_commission = (COALESCE(total_commission::numeric, 0) + $1)::text WHERE id = $2`,
+    [commission, referral.influencerId],
+  );
 
   return updated;
 }
@@ -121,9 +112,10 @@ export async function redeemReward(rewardId: string, storeId: string) {
   });
   if (!reward) throw new Error("Reward not found or already redeemed");
 
-  await db.update(referralRewardsTable)
-    .set({ status: "redeemed", redeemedAt: new Date() })
-    .where(eq(referralRewardsTable.id, rewardId));
+  await pool.query(
+    `UPDATE referral_rewards SET status = $1, redeemed_at = $2 WHERE id = $3`,
+    ["redeemed", new Date(), rewardId],
+  );
 
   return reward;
 }

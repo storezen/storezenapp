@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { notificationsTable, notificationQueueTable, ordersTable, storesTable, usersTable } from "../db/schema";
 import { redis } from "../lib/cache";
 import { logger } from "../lib/logger";
@@ -23,13 +23,11 @@ interface NotifInput {
 // ── In-app notifications ──
 
 export async function createInAppNotification(input: NotifInput): Promise<void> {
-  const [notif] = await db.insert(notificationsTable).values({
-    storeId: input.storeId,
-    type: input.type,
-    title: input.title,
-    body: input.body ?? null,
-    data: input.data ?? null,
-  }).returning({ id: notificationsTable.id });
+  const result = await pool.query(
+    `INSERT INTO "notifications" ("store_id", "type", "title", "body", "data") VALUES ($1, $2, $3, $4, $5) RETURNING "id"`,
+    [input.storeId, input.type, input.title, input.body ?? null, input.data ? JSON.stringify(input.data) : null],
+  );
+  const notif = result.rows[0];
 
   // Push real-time update to store dashboard via Socket.io
   if (io) {
@@ -64,17 +62,17 @@ export async function getUnreadCount(storeId: string): Promise<number> {
 }
 
 export async function markNotificationRead(id: string, storeId: string): Promise<void> {
-  await db
-    .update(notificationsTable)
-    .set({ read: true })
-    .where(and(eq(notificationsTable.id, id), eq(notificationsTable.storeId, storeId)));
+  await pool.query(
+    `UPDATE "notifications" SET "read" = true WHERE "id" = $1 AND "store_id" = $2`,
+    [id, storeId],
+  );
 }
 
 export async function markAllRead(storeId: string): Promise<void> {
-  await db
-    .update(notificationsTable)
-    .set({ read: true })
-    .where(and(eq(notificationsTable.storeId, storeId), eq(notificationsTable.read, false)));
+  await pool.query(
+    `UPDATE "notifications" SET "read" = true WHERE "store_id" = $1 AND "read" = false`,
+    [storeId],
+  );
 }
 
 // ── Queue management (Redis list + PG table for retry) ──
@@ -95,15 +93,10 @@ export async function enqueue(item: Omit<QueueItem, "id">): Promise<void> {
   const payload = JSON.stringify({ ...item, id });
 
   // Always persist to PG for retry tracking
-  await db.insert(notificationQueueTable).values({
-    id,
-    storeId: item.storeId,
-    channel: item.channel,
-    type: item.type,
-    recipient: item.recipient,
-    payload: item.payload,
-    status: "pending",
-  });
+  await pool.query(
+    `INSERT INTO "notification_queue" ("id", "store_id", "channel", "type", "recipient", "payload", "status") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [id, item.storeId, item.channel, item.type, item.recipient, JSON.stringify(item.payload), "pending"],
+  );
 
   // Push to Redis for fast processing
   if (redis?.status === "ready") {
@@ -172,10 +165,10 @@ async function deliver(item: QueueItem): Promise<void> {
   const start = Date.now();
 
   try {
-    await db
-      .update(notificationQueueTable)
-      .set({ status: "processing" })
-      .where(eq(notificationQueueTable.id, item.id));
+    await pool.query(
+      `UPDATE "notification_queue" SET "status" = 'processing' WHERE "id" = $1`,
+      [item.id],
+    );
 
     switch (item.channel) {
       case "email": {
@@ -225,23 +218,17 @@ async function deliver(item: QueueItem): Promise<void> {
         break;
     }
 
-    await db
-      .update(notificationQueueTable)
-      .set({ status: "sent", processedAt: new Date() })
-      .where(eq(notificationQueueTable.id, item.id));
+    await pool.query(
+      `UPDATE "notification_queue" SET "status" = 'sent', "processed_at" = $1 WHERE "id" = $2`,
+      [new Date(), item.id],
+    );
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : "Unknown error";
-    const newRetryCount = sql`${notificationQueueTable.retryCount} + 1`;
 
-    await db
-      .update(notificationQueueTable)
-      .set({
-        status: sql`CASE WHEN ${newRetryCount} >= ${notificationQueueTable.maxRetries} THEN 'failed' ELSE 'pending' END`,
-        retryCount: newRetryCount,
-        lastError: errMsg.slice(0, 500),
-        processedAt: new Date(),
-      })
-      .where(eq(notificationQueueTable.id, item.id));
+    await pool.query(
+      `UPDATE "notification_queue" SET "status" = CASE WHEN "retry_count" + 1 >= "max_retries" THEN 'failed' ELSE 'pending' END, "retry_count" = "retry_count" + 1, "last_error" = $1, "processed_at" = $2 WHERE "id" = $3`,
+      [errMsg.slice(0, 500), new Date(), item.id],
+    );
 
     // If still has retries, re-enqueue to Redis
     const updated = await db

@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { db, plansTable, subscriptionsTable, invoicesTable, usersTable, webhookEventsTable } from "../db";
+import { db, pool, plansTable, subscriptionsTable, invoicesTable, usersTable, webhookEventsTable } from "../db";
 import { logger } from "../lib/logger";
 
 const stripeSecret = process.env.STRIPE_SECRET_KEY;
@@ -64,13 +64,10 @@ export async function getOrCreateFreeSubscription(userId: string) {
     .limit(1);
   if (!freePlan) throw new Error("Free plan not found");
 
-  await db.insert(subscriptionsTable).values({
-    userId,
-    planId: freePlan.id,
-    status: "active",
-    currentPeriodStart: new Date(),
-    currentPeriodEnd: sql`now() + interval '100 years'`,
-  });
+  await pool.query(
+    `INSERT INTO subscriptions (user_id, plan_id, status, current_period_start, current_period_end) VALUES ($1, $2, $3, $4, now() + interval '100 years') RETURNING *`,
+    [userId, freePlan.id, "active", new Date()]
+  );
 
   const [sub] = await db
     .select({ subscription: subscriptionsTable, plan: plansTable })
@@ -92,10 +89,10 @@ export async function createStripeCustomer(user: { id: string; name: string | nu
       name: user.name ?? undefined,
       metadata: { userId: user.id },
     });
-    await db
-      .update(usersTable)
-      .set({ stripeCustomerId: customer.id })
-      .where(eq(usersTable.id, user.id));
+    await pool.query(
+      `UPDATE users SET stripe_customer_id = $1 WHERE id = $2 RETURNING *`,
+      [customer.id, user.id]
+    );
     return customer;
   } catch (error) {
     logger.error({ err: error, userId: user.id }, "[Billing] Failed to create Stripe customer");
@@ -174,10 +171,10 @@ export async function cancelSubscription(userId: string) {
     cancel_at_period_end: true,
   });
 
-  await db
-    .update(subscriptionsTable)
-    .set({ canceledAt: new Date(), updatedAt: new Date() })
-    .where(eq(subscriptionsTable.id, sub.subscription.id));
+  await pool.query(
+    `UPDATE subscriptions SET canceled_at = $1, updated_at = $2 WHERE id = $3 RETURNING *`,
+    [new Date(), new Date(), sub.subscription.id]
+  );
 
   return { canceledAt: sub.subscription.currentPeriodEnd };
 }
@@ -197,10 +194,10 @@ export async function resumeSubscription(userId: string) {
     cancel_at_period_end: false,
   });
 
-  await db
-    .update(subscriptionsTable)
-    .set({ canceledAt: null, updatedAt: new Date() })
-    .where(eq(subscriptionsTable.id, sub.id));
+  await pool.query(
+    `UPDATE subscriptions SET canceled_at = $1, updated_at = $2 WHERE id = $3 RETURNING *`,
+    [null, new Date(), sub.id]
+  );
 }
 
 // ---------- Invoices ----------
@@ -264,14 +261,10 @@ export async function handleStripeWebhook(body: string | Buffer, signature: stri
   }
 
   // Mark as processed
-  await db.insert(webhookEventsTable).values({
-    provider: "stripe",
-    eventId: event.id,
-    eventType: event.type,
-    payload: event.data.object as Record<string, unknown>,
-    status: "processed",
-    processedAt: new Date(),
-  });
+  await pool.query(
+    `INSERT INTO webhook_events (provider, event_id, event_type, payload, status, processed_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    ["stripe", event.id, event.type, JSON.stringify(event.data.object), "processed", new Date()]
+  );
 
   return { received: true };
 }
@@ -298,39 +291,43 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
 
   const existing = await getUserSubscription(userId);
   if (existing) {
-    await db
-      .update(subscriptionsTable)
-      .set({
-        planId: plan.id,
-        stripeSubscriptionId: stripeSubId,
-        stripeCustomerId: session.customer as string,
-        status: stripeSub.status,
-        currentPeriodStart: stripeSub.current_period_start ? new Date(stripeSub.current_period_start * 1000) : null,
-        currentPeriodEnd: stripeSub.current_period_end ? new Date(stripeSub.current_period_end * 1000) : null,
-        trialStart: stripeSub.trial_start ? new Date(stripeSub.trial_start * 1000) : null,
-        trialEnd: stripeSub.trial_end ? new Date(stripeSub.trial_end * 1000) : null,
-        canceledAt: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(subscriptionsTable.id, existing.subscription.id));
+    await pool.query(
+      `UPDATE subscriptions SET plan_id = $1, stripe_subscription_id = $2, stripe_customer_id = $3, status = $4, current_period_start = $5, current_period_end = $6, trial_start = $7, trial_end = $8, canceled_at = $9, updated_at = $10 WHERE id = $11 RETURNING *`,
+      [
+        plan.id,
+        stripeSubId,
+        session.customer as string,
+        stripeSub.status,
+        stripeSub.current_period_start ? new Date(stripeSub.current_period_start * 1000) : null,
+        stripeSub.current_period_end ? new Date(stripeSub.current_period_end * 1000) : null,
+        stripeSub.trial_start ? new Date(stripeSub.trial_start * 1000) : null,
+        stripeSub.trial_end ? new Date(stripeSub.trial_end * 1000) : null,
+        null,
+        new Date(),
+        existing.subscription.id,
+      ]
+    );
   } else {
-    await db.insert(subscriptionsTable).values({
-      userId,
-      planId: plan.id,
-      stripeSubscriptionId: stripeSubId,
-      stripeCustomerId: session.customer as string,
-      status: stripeSub.status,
-      currentPeriodStart: stripeSub.current_period_start ? new Date(stripeSub.current_period_start * 1000) : null,
-      currentPeriodEnd: stripeSub.current_period_end ? new Date(stripeSub.current_period_end * 1000) : null,
-      trialStart: stripeSub.trial_start ? new Date(stripeSub.trial_start * 1000) : null,
-      trialEnd: stripeSub.trial_end ? new Date(stripeSub.trial_end * 1000) : null,
-    });
+    await pool.query(
+      `INSERT INTO subscriptions (user_id, plan_id, stripe_subscription_id, stripe_customer_id, status, current_period_start, current_period_end, trial_start, trial_end) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [
+        userId,
+        plan.id,
+        stripeSubId,
+        session.customer as string,
+        stripeSub.status,
+        stripeSub.current_period_start ? new Date(stripeSub.current_period_start * 1000) : null,
+        stripeSub.current_period_end ? new Date(stripeSub.current_period_end * 1000) : null,
+        stripeSub.trial_start ? new Date(stripeSub.trial_start * 1000) : null,
+        stripeSub.trial_end ? new Date(stripeSub.trial_end * 1000) : null,
+      ]
+    );
   }
 
-  await db
-    .update(usersTable)
-    .set({ plan: plan.slug, stripeCustomerId: session.customer as string })
-    .where(eq(usersTable.id, userId));
+  await pool.query(
+    `UPDATE users SET plan = $1, stripe_customer_id = $2 WHERE id = $3 RETURNING *`,
+    [plan.slug, session.customer as string, userId]
+  );
 }
 
 async function onSubscriptionUpdated(sub: any) {
@@ -351,23 +348,24 @@ async function onSubscriptionUpdated(sub: any) {
     : [];
   const planSlug = plan[0]?.slug ?? existing[0].planId;
 
-  await db
-    .update(subscriptionsTable)
-    .set({
-      planId: plan[0]?.id ?? existing[0].planId,
-      status: sub.status,
-      currentPeriodStart: sub.current_period_start ? new Date(sub.current_period_start * 1000) : null,
-      currentPeriodEnd: sub.current_period_end ? new Date(sub.current_period_end * 1000) : null,
-      canceledAt: sub.cancel_at_period_end ? new Date() : null,
-      updatedAt: new Date(),
-    })
-    .where(eq(subscriptionsTable.id, existing[0].id));
+  await pool.query(
+    `UPDATE subscriptions SET plan_id = $1, status = $2, current_period_start = $3, current_period_end = $4, canceled_at = $5, updated_at = $6 WHERE id = $7 RETURNING *`,
+    [
+      plan[0]?.id ?? existing[0].planId,
+      sub.status,
+      sub.current_period_start ? new Date(sub.current_period_start * 1000) : null,
+      sub.current_period_end ? new Date(sub.current_period_end * 1000) : null,
+      sub.cancel_at_period_end ? new Date() : null,
+      new Date(),
+      existing[0].id,
+    ]
+  );
 
   if (typeof planSlug === "string") {
-    await db
-      .update(usersTable)
-      .set({ plan: planSlug })
-      .where(eq(usersTable.id, existing[0].userId));
+    await pool.query(
+      `UPDATE users SET plan = $1 WHERE id = $2 RETURNING *`,
+      [planSlug, existing[0].userId]
+    );
   }
 }
 
@@ -382,20 +380,15 @@ async function onSubscriptionDeleted(sub: any) {
   const freePlan = await getPlanBySlug("free");
   if (!freePlan) return;
 
-  await db
-    .update(subscriptionsTable)
-    .set({
-      planId: freePlan.id,
-      status: "canceled",
-      endedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(subscriptionsTable.id, existing[0].id));
+  await pool.query(
+    `UPDATE subscriptions SET plan_id = $1, status = $2, ended_at = $3, updated_at = $4 WHERE id = $5 RETURNING *`,
+    [freePlan.id, "canceled", new Date(), new Date(), existing[0].id]
+  );
 
-  await db
-    .update(usersTable)
-    .set({ plan: "free" })
-    .where(eq(usersTable.id, existing[0].userId));
+  await pool.query(
+    `UPDATE users SET plan = $1 WHERE id = $2 RETURNING *`,
+    ["free", existing[0].userId]
+  );
 }
 
 async function onInvoicePaid(inv: any) {
@@ -409,24 +402,27 @@ async function onInvoicePaid(inv: any) {
     .limit(1);
   if (existing.length === 0) return;
 
-  await db.insert(invoicesTable).values({
-    userId: existing[0].userId,
-    subscriptionId: existing[0].id,
-    stripeInvoiceId: inv.id,
-    amount: inv.total ?? 0,
-    currency: inv.currency,
-    status: "paid",
-    paidAt: inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : new Date(),
-    periodStart: inv.period_start ? new Date(inv.period_start * 1000) : null,
-    periodEnd: inv.period_end ? new Date(inv.period_end * 1000) : null,
-    invoiceUrl: inv.hosted_invoice_url ?? null,
-  });
+  await pool.query(
+    `INSERT INTO invoices (user_id, subscription_id, stripe_invoice_id, amount, currency, status, paid_at, period_start, period_end, invoice_url) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+    [
+      existing[0].userId,
+      existing[0].id,
+      inv.id,
+      inv.total ?? 0,
+      inv.currency,
+      "paid",
+      inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : new Date(),
+      inv.period_start ? new Date(inv.period_start * 1000) : null,
+      inv.period_end ? new Date(inv.period_end * 1000) : null,
+      inv.hosted_invoice_url ?? null,
+    ]
+  );
 
   if (existing[0].status === "past_due") {
-    await db
-      .update(subscriptionsTable)
-      .set({ status: "active", updatedAt: new Date() })
-      .where(eq(subscriptionsTable.id, existing[0].id));
+    await pool.query(
+      `UPDATE subscriptions SET status = $1, updated_at = $2 WHERE id = $3 RETURNING *`,
+      ["active", new Date(), existing[0].id]
+    );
   }
 }
 
@@ -434,8 +430,8 @@ async function onInvoicePaymentFailed(inv: any) {
   if (!inv.subscription) return;
   const subId = typeof inv.subscription === "string" ? inv.subscription : inv.subscription.id;
 
-  await db
-    .update(subscriptionsTable)
-    .set({ status: "past_due", updatedAt: new Date() })
-    .where(eq(subscriptionsTable.stripeSubscriptionId, subId));
+  await pool.query(
+    `UPDATE subscriptions SET status = $1, updated_at = $2 WHERE stripe_subscription_id = $3 RETURNING *`,
+    ["past_due", new Date(), subId]
+  );
 }

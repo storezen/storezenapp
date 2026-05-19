@@ -1,6 +1,40 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { db, ordersTable, productsTable, storePagesTable, storesTable } from "../db";
+import { pool, db, ordersTable, productsTable, storePagesTable, storesTable } from "../db";
+
+function jsonify(v: unknown) {
+  return v !== null && typeof v === "object" && !(v instanceof Date) ? JSON.stringify(v) : v;
+}
+
+function buildSetClause(keys: string[], colMap: Record<string, string>, startIndex: number = 1) {
+  return keys.map((k, i) => `"${colMap[k] ?? k}" = $${startIndex + i}`).join(", ");
+}
+
+const storeColMap: Record<string, string> = {
+  id: "id",
+  userId: "user_id",
+  name: "name",
+  slug: "slug",
+  description: "description",
+  email: "email",
+  logo: "logo",
+  favicon: "favicon",
+  theme: "theme",
+  themeColors: "theme_colors",
+  themeSettings: "theme_settings",
+  tiktokPixel: "tiktok_pixel",
+  metaPixel: "meta_pixel",
+  whatsappNumber: "whatsapp_number",
+  whatsappProvider: "whatsapp_provider",
+  whatsappApiKey: "whatsapp_api_key",
+  whatsappInstance: "whatsapp_instance",
+  deliverySettings: "delivery_settings",
+  paymentMethods: "payment_methods",
+  notificationSettings: "notification_settings",
+  homeBlocks: "home_blocks",
+  isActive: "is_active",
+  updatedAt: "updated_at",
+};
 
 export async function findStoreBySlug(slug: string) {
   const [store] = await db.select().from(storesTable).where(eq(storesTable.slug, slug)).limit(1);
@@ -18,31 +52,30 @@ export async function findStoreById(id: string) {
 }
 
 export async function updateStoreById(id: string, data: Partial<typeof storesTable.$inferInsert>) {
-  const [store] = await db.update(storesTable).set(data).where(eq(storesTable.id, id)).returning();
-  return store ?? null;
+  const keys = Object.keys(data) as (keyof typeof data)[];
+  if (keys.length === 0) return null;
+  const vals = keys.map((k) => jsonify(data[k]));
+  const setClause = buildSetClause(keys, storeColMap);
+  const { rows } = await pool.query(
+    `UPDATE "stores" SET ${setClause} WHERE "id" = $${keys.length + 1} RETURNING *`,
+    [...vals, id]
+  );
+  return rows[0] ?? null;
 }
 
 export async function upsertStorePages(storeId: string, homeBlocks: unknown) {
-  const [existing] = await db.select().from(storePagesTable).where(eq(storePagesTable.storeId, storeId)).limit(1);
-  if (existing) {
-    const [row] = await db
-      .update(storePagesTable)
-      .set({ homeBlocks, updatedAt: new Date() })
-      .where(eq(storePagesTable.storeId, storeId))
-      .returning();
-    return row;
-  }
+  const hb = typeof homeBlocks === "object" && homeBlocks !== null ? JSON.stringify(homeBlocks) : homeBlocks;
+  const { rows: updated } = await pool.query(
+    `UPDATE "store_pages" SET "home_blocks" = $1, "updated_at" = $2 WHERE "store_id" = $3 RETURNING *`,
+    [hb, new Date(), storeId]
+  );
+  if (updated.length > 0) return updated[0];
 
-  const [row] = await db
-    .insert(storePagesTable)
-    .values({
-      id: randomUUID(),
-      storeId,
-      homeBlocks,
-      updatedAt: new Date(),
-    })
-    .returning();
-  return row;
+  const { rows } = await pool.query(
+    `INSERT INTO "store_pages" ("id", "store_id", "home_blocks", "updated_at") VALUES ($1, $2, $3, $4) RETURNING *`,
+    [randomUUID(), storeId, hb, new Date()]
+  );
+  return rows[0];
 }
 
 export async function getStorePages(storeId: string) {

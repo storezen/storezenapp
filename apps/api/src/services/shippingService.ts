@@ -5,7 +5,7 @@
  * Uses the CourierRegistry for plug-and-play courier integration.
  */
 
-import { db } from "../db";
+import { pool, db } from "../db";
 import { shipmentsTable, ordersTable } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
@@ -63,25 +63,16 @@ export async function createShipment(input: CreateShipmentInput): Promise<Shippi
 
     if (result.success && result.trackingNumber) {
       // Store shipment record
-      await db.insert(shipmentsTable).values({
-        id: randomUUID(),
-        orderId,
-        storeId,
-        courier,
-        trackingNumber: result.trackingNumber,
-        bookingId: result.bookingId,
-        status: "booked",
-        bookedAt: new Date(),
-      });
+      await pool.query(
+        `INSERT INTO shipments (id, order_id, store_id, courier, tracking_number, booking_id, status, booked_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [randomUUID(), orderId, storeId, courier, result.trackingNumber, result.bookingId, "booked", new Date()]
+      );
 
       // Update order with tracking info
-      await db
-        .update(ordersTable)
-        .set({
-          courier,
-          trackingNumber: result.trackingNumber,
-        })
-        .where(eq(ordersTable.id, orderId));
+      await pool.query(
+        `UPDATE orders SET courier = $1, tracking_number = $2 WHERE id = $3 RETURNING *`,
+        [courier, result.trackingNumber, orderId]
+      );
 
       // Emit shipping event
       emitOrderEvent(
@@ -122,10 +113,10 @@ export async function cancelShipment(orderId: string, courier: string, trackingN
     const result = await courierRegistry.cancelShipment(courier, trackingNumber);
 
     if (result.success) {
-      await db
-        .update(shipmentsTable)
-        .set({ status: "cancelled", updatedAt: new Date() })
-        .where(eq(shipmentsTable.trackingNumber, trackingNumber));
+      await pool.query(
+        `UPDATE shipments SET status = $1, updated_at = $2 WHERE tracking_number = $3 RETURNING *`,
+        ["cancelled", new Date(), trackingNumber]
+      );
     }
 
     return result;
@@ -168,14 +159,10 @@ export async function updateShipmentFromWebhook(
   }
 
   // Update shipment
-  await db
-    .update(shipmentsTable)
-    .set({
-      status,
-      rawStatus: rawStatus || {},
-      updatedAt: new Date(),
-    })
-    .where(eq(shipmentsTable.id, shipment.id));
+  await pool.query(
+    `UPDATE shipments SET status = $1, raw_status = $2, updated_at = $3 WHERE id = $4 RETURNING *`,
+    [status, JSON.stringify(rawStatus || {}), new Date(), shipment.id]
+  );
 
   // Map shipment status to order status
   let orderStatus: string | null = null;

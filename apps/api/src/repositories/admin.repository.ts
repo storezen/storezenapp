@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
-import { db, ordersTable, platformSettingsTable, storesTable, usersTable, subscriptionsTable, featureFlagsTable } from "../db";
+import { db, ordersTable, platformSettingsTable, storesTable, usersTable, subscriptionsTable, featureFlagsTable, pool } from "../db";
 
 type ListFilters = {
   page?: number;
@@ -120,19 +120,21 @@ export async function findStoreById(id: string) {
 export async function toggleStoreActive(id: string) {
   const store = await findStoreById(id);
   if (!store) return null;
-  const [updated] = await db
-    .update(storesTable)
-    .set({ isActive: !store.isActive })
-    .where(eq(storesTable.id, id))
-    .returning();
-  return updated ?? null;
+  const raw = await pool.query(
+    `UPDATE "stores" SET "is_active" = $1 WHERE "id" = $2 RETURNING *`,
+    [!store.isActive, id],
+  );
+  return raw.rows?.[0] ?? null;
 }
 
 export async function updateOwnerPlanByStoreId(storeId: string, plan: string) {
   const store = await findStoreById(storeId);
   if (!store) return null;
-  const [updatedUser] = await db.update(usersTable).set({ plan }).where(eq(usersTable.id, store.userId)).returning();
-  return updatedUser ?? null;
+  const raw = await pool.query(
+    `UPDATE "users" SET "plan" = $1 WHERE "id" = $2 RETURNING *`,
+    [plan, store.userId],
+  );
+  return raw.rows?.[0] ?? null;
 }
 
 export async function listAdminUsers(filters: Omit<ListFilters, "status">) {
@@ -158,26 +160,28 @@ export async function findUserById(id: string) {
 export async function toggleUserBan(id: string) {
   const user = await findUserById(id);
   if (!user) return null;
-  const [updated] = await db
-    .update(usersTable)
-    .set({ isActive: !user.isActive })
-    .where(eq(usersTable.id, id))
-    .returning();
-  return updated ?? null;
+  const raw = await pool.query(
+    `UPDATE "users" SET "is_active" = $1 WHERE "id" = $2 RETURNING *`,
+    [!user.isActive, id],
+  );
+  return raw.rows?.[0] ?? null;
 }
 
 export async function updateUserPlan(id: string, plan: string) {
   const user = await findUserById(id);
   if (!user) return null;
-  const [updated] = await db.update(usersTable).set({ plan }).where(eq(usersTable.id, id)).returning();
-  return updated ?? null;
+  const raw = await pool.query(
+    `UPDATE "users" SET "plan" = $1 WHERE "id" = $2 RETURNING *`,
+    [plan, id],
+  );
+  return raw.rows?.[0] ?? null;
 }
 
 export async function getPlatformSettings() {
   const [settings] = await db.select().from(platformSettingsTable).limit(1);
   if (settings) return settings;
-  const [created] = await db.insert(platformSettingsTable).values({}).returning();
-  return created;
+  const raw = await pool.query(`INSERT INTO "platform_settings" DEFAULT VALUES RETURNING *`);
+  return raw.rows?.[0];
 }
 
 export async function getUserDetail(userId: string) {
@@ -228,14 +232,13 @@ export async function bulkToggleStores(storeIds: string[]) {
 
   const updated = await Promise.all(
     stores.map((store) =>
-      db
-        .update(storesTable)
-        .set({ isActive: !store.isActive })
-        .where(eq(storesTable.id, store.id))
-        .returning({ id: storesTable.id, isActive: storesTable.isActive }),
+      pool.query(
+        `UPDATE "stores" SET "is_active" = $1 WHERE "id" = $2 RETURNING "id", "is_active"`,
+        [!store.isActive, store.id],
+      ).then((r) => r.rows[0]),
     ),
   );
-  return updated.flat();
+  return updated;
 }
 
 export async function bulkUpdateStorePlans(storeIds: string[], plan: string) {
@@ -246,26 +249,26 @@ export async function bulkUpdateStorePlans(storeIds: string[], plan: string) {
 
   const updated = await Promise.all(
     stores.map((store) =>
-      db.update(usersTable).set({ plan }).where(eq(usersTable.id, store.userId)).returning({
-        id: usersTable.id,
-        plan: usersTable.plan,
-      }),
+      pool.query(
+        `UPDATE "users" SET "plan" = $1 WHERE "id" = $2 RETURNING "id", "plan"`,
+        [plan, store.userId],
+      ).then((r) => r.rows[0]),
     ),
   );
-  return updated.flat();
+  return updated;
 }
 
 export async function updatePlatformSettings(input: { maintenanceMode?: boolean; settings?: Record<string, unknown> }) {
   const current = await getPlatformSettings();
-  const [updated] = await db
-    .update(platformSettingsTable)
-    .set({
-      maintenanceMode: input.maintenanceMode ?? current.maintenanceMode ?? false,
-      settings: input.settings ?? (current.settings as Record<string, unknown>) ?? {},
-      updatedAt: new Date(),
-    })
-    .where(eq(platformSettingsTable.id, current.id))
-    .returning();
-  return updated ?? current;
+  const raw = await pool.query(
+    `UPDATE "platform_settings" SET "maintenance_mode" = $1, "settings" = $2, "updated_at" = $3 WHERE "id" = $4 RETURNING *`,
+    [
+      input.maintenanceMode ?? current.maintenanceMode ?? false,
+      JSON.stringify(input.settings ?? (current.settings as Record<string, unknown>) ?? {}),
+      new Date(),
+      current.id,
+    ],
+  );
+  return raw.rows?.[0] ?? current;
 }
 

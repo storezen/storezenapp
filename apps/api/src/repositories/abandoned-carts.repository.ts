@@ -1,9 +1,32 @@
 import { and, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { abandonedCartsTable, db } from "../db";
+import { abandonedCartsTable, db, pool } from "../db";
 
 export async function insertAbandonedCart(data: typeof abandonedCartsTable.$inferInsert) {
-  const [row] = await db.insert(abandonedCartsTable).values(data).returning();
-  return row ?? null;
+  const colMap: Record<string, string> = {
+    storeId: "store_id",
+    customerPhone: "customer_phone",
+    customerName: "customer_name",
+    customerEmail: "customer_email",
+    items: "items",
+    recovered: "recovered",
+    source: "source",
+    reminderSentAt: "reminder_sent_at",
+    reminderCount: "reminder_count",
+    lastChannel: "last_channel",
+    createdAt: "created_at",
+  };
+  const keys = Object.keys(data);
+  const cols = keys.map((k) => `"${colMap[k]}"`).join(", ");
+  const vals = keys.map((_, i) => `$${i + 1}`).join(", ");
+  const params = keys.map((k) => {
+    const v = (data as Record<string, unknown>)[k];
+    return k === "items" && v ? JSON.stringify(v) : v;
+  });
+  const result = await pool.query(
+    `INSERT INTO "abandoned_carts" (${cols}) VALUES (${vals}) RETURNING *`,
+    params,
+  );
+  return result.rows[0] ?? null;
 }
 
 export async function listDueForReminder(params: { olderThanMinutes: number; limit: number }) {
@@ -48,31 +71,21 @@ export async function listDueForEscalation(params: { olderThanMinutes: number; m
 }
 
 export async function markReminderSent(id: string, channel: string) {
-  const [row] = await db
-    .update(abandonedCartsTable)
-    .set({
-      reminderSentAt: new Date(),
-      reminderCount: sql`${abandonedCartsTable.reminderCount} + 1`,
-      lastChannel: channel,
-    })
-    .where(eq(abandonedCartsTable.id, id))
-    .returning();
-  return row ?? null;
+  const result = await pool.query(
+    `UPDATE "abandoned_carts" SET "reminder_sent_at" = $1, "reminder_count" = "reminder_count" + 1, "last_channel" = $2 WHERE "id" = $3 RETURNING *`,
+    [new Date(), channel, id],
+  );
+  return result.rows[0] ?? null;
 }
 
 export async function markRecoveredByPhone(storeId: string, phone: string) {
   const clean = phone.replace(/\D/g, "");
   if (!clean) return 0;
-  const res = await db
-    .update(abandonedCartsTable)
-    .set({ recovered: true })
-    .where(
-      and(
-        eq(abandonedCartsTable.storeId, storeId),
-        sql`regexp_replace(${abandonedCartsTable.customerPhone}, '[^0-9]', '', 'g') = ${clean}`,
-      ),
-    );
-  return res.rowCount ?? 0;
+  const result = await pool.query(
+    `UPDATE "abandoned_carts" SET "recovered" = true WHERE "store_id" = $1 AND regexp_replace("customer_phone", '[^0-9]', '', 'g') = $2`,
+    [storeId, clean],
+  );
+  return result.rowCount ?? 0;
 }
 
 export async function getAbandonedCarts(storeId: string) {
@@ -84,8 +97,8 @@ export async function getAbandonedCarts(storeId: string) {
 }
 
 export async function recoverCart(id: string) {
-  await db
-    .update(abandonedCartsTable)
-    .set({ recovered: true })
-    .where(eq(abandonedCartsTable.id, id));
+  await pool.query(
+    `UPDATE "abandoned_carts" SET "recovered" = true WHERE "id" = $1`,
+    [id],
+  );
 }

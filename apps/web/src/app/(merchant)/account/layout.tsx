@@ -12,6 +12,7 @@ import {
   FileText,
   Layout,
   Settings,
+  Truck,
   LogOut,
   ExternalLink,
   Menu,
@@ -80,6 +81,7 @@ const navGroups: { title?: string; items: NavItem[] }[] = [
     items: [
       { href: "/account/team", label: "Team", icon: Users },
       { href: "/account/developers", label: "Developers", icon: Code2 },
+      { href: "/account/shipping", label: "Shipping", icon: Truck },
       { href: "/account/media", label: "Media", icon: Zap },
       { href: "/account/billing", label: "Billing", icon: CreditCard },
       { href: "/account/settings", label: "Settings", icon: Settings },

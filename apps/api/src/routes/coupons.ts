@@ -10,12 +10,12 @@ import {
 
 const router = Router();
 
-router.post("/coupons", authenticate, createCouponController);
-router.get("/coupons", authenticate, listCouponsController);
-router.put("/coupons/:id", authenticate, updateCouponController);
-router.delete("/coupons/:id", authenticate, deleteCouponController);
+router.post("/", authenticate, createCouponController);
+router.get("/", authenticate, listCouponsController);
+router.put("/:id", authenticate, updateCouponController);
+router.delete("/:id", authenticate, deleteCouponController);
 
-router.get("/coupons/validate", validateCouponController);
+router.get("/validate", validateCouponController);
 
 export default router;
 

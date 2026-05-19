@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, storeUsersTable, usersTable } from "../db";
+import { db, pool, storeUsersTable, usersTable } from "../db";
 import { requirePermission } from "../middlewares/rbac";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -53,14 +53,10 @@ router.post("/invite", requirePermission("users:invite"), async (req, res) => {
       .limit(1);
     if (existingMember) return res.status(409).json({ error: "User is already a member of this store" });
 
-    await db.insert(storeUsersTable).values({
-      id: randomUUID(),
-      userId: existingUser.id,
-      storeId,
-      role,
-      status: "active",
-      joinedAt: new Date(),
-    });
+    const insertResult = await pool.query(
+      `INSERT INTO store_users (id, user_id, store_id, role, status, joined_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [randomUUID(), existingUser.id, storeId, role, "active", new Date()]
+    );
 
     return res.status(201).json({ ok: true });
   } catch (err) {
@@ -87,7 +83,10 @@ router.put("/:id/role", requirePermission("users:manage"), async (req, res) => {
     if (!member) return res.status(404).json({ error: "Member not found" });
     if (member.role === "owner") return res.status(403).json({ error: "Cannot change owner role" });
 
-    await db.update(storeUsersTable).set({ role }).where(eq(storeUsersTable.id, member.id));
+    await pool.query(
+      `UPDATE store_users SET role = $1 WHERE id = $2 RETURNING *`,
+      [role, member.id]
+    );
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ error: "Failed to update role" });
@@ -108,7 +107,10 @@ router.delete("/:id", requirePermission("users:remove"), async (req, res) => {
     if (!member) return res.status(404).json({ error: "Member not found" });
     if (member.role === "owner") return res.status(403).json({ error: "Cannot remove owner" });
 
-    await db.delete(storeUsersTable).where(eq(storeUsersTable.id, member.id));
+    await pool.query(
+      `DELETE FROM store_users WHERE id = $1`,
+      [member.id]
+    );
     return res.json({ ok: true });
   } catch (err) {
     return res.status(500).json({ error: "Failed to remove member" });

@@ -1,5 +1,5 @@
 import { and, eq, desc } from "drizzle-orm";
-import { db, reviewsTable } from "../db";
+import { db, pool, reviewsTable } from "../db";
 
 export async function findReviewsByProductId(productId: string, approvedOnly = true) {
   return db
@@ -31,20 +31,21 @@ export async function createReview(data: {
   images?: string[];
   isApproved?: boolean;
 }) {
-  const [review] = await db
-    .insert(reviewsTable)
-    .values({
-      id: crypto.randomUUID(),
-      storeId: data.storeId,
-      productId: data.productId,
-      customerName: data.customerName,
-      rating: data.rating,
-      comment: data.comment,
-      images: data.images ?? [],
-      isApproved: data.isApproved ?? false,
-    })
-    .returning();
-  return review;
+  const id = crypto.randomUUID();
+  const { rows } = await pool.query(
+    `INSERT INTO "reviews" ("id", "store_id", "product_id", "customer_name", "rating", "comment", "images", "is_approved") VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    [
+      id,
+      data.storeId,
+      data.productId,
+      data.customerName,
+      data.rating,
+      data.comment,
+      JSON.stringify(data.images ?? []),
+      data.isApproved ?? false,
+    ]
+  );
+  return rows[0];
 }
 
 export async function updateReview(id: string, data: {
@@ -53,16 +54,24 @@ export async function updateReview(id: string, data: {
   images?: string[];
   isApproved?: boolean;
 }) {
-  const [review] = await db
-    .update(reviewsTable)
-    .set(data)
-    .where(eq(reviewsTable.id, id))
-    .returning();
-  return review;
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  let idx = 1;
+  if (data.rating !== undefined) { sets.push(`"rating" = $${idx++}`); values.push(data.rating); }
+  if (data.comment !== undefined) { sets.push(`"comment" = $${idx++}`); values.push(data.comment); }
+  if (data.images !== undefined) { sets.push(`"images" = $${idx++}`); values.push(JSON.stringify(data.images)); }
+  if (data.isApproved !== undefined) { sets.push(`"is_approved" = $${idx++}`); values.push(data.isApproved); }
+  if (sets.length === 0) return;
+  values.push(id);
+  const { rows } = await pool.query(
+    `UPDATE "reviews" SET ${sets.join(", ")} WHERE "id" = $${idx} RETURNING *`,
+    values
+  );
+  return rows[0] ?? null;
 }
 
 export async function deleteReview(id: string) {
-  await db.delete(reviewsTable).where(eq(reviewsTable.id, id));
+  await pool.query(`DELETE FROM "reviews" WHERE "id" = $1`, [id]);
 }
 
 export async function getProductRatingStats(productId: string) {

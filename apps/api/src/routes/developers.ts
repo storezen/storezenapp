@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, storesTable } from "../db";
+import { db, pool, storesTable } from "../db";
 import { eq } from "drizzle-orm";
 import { randomUUID, randomBytes } from "node:crypto";
 
@@ -11,7 +11,10 @@ async function getStoreDeliverySettings(storeId: string) {
 }
 
 async function saveStoreDeliverySettings(storeId: string, settings: Record<string, unknown>) {
-  await db.update(storesTable).set({ deliverySettings: settings as any }).where(eq(storesTable.id, storeId));
+  await pool.query(
+    `UPDATE stores SET delivery_settings = $1 WHERE id = $2 RETURNING *`,
+    [JSON.stringify(settings), storeId]
+  );
 }
 
 // ── API Keys ──────────────────────────────────────────────────────────────────

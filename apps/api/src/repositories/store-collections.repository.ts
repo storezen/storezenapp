@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   db,
+  pool,
   productsTable,
   storeCollectionProductsTable,
   storeCollectionRulesTable,
@@ -8,6 +9,10 @@ import {
   storesTable,
 } from "../db";
 import { productMatchesRules, type CollectionRule } from "./smart-collection";
+
+function snakeCase(str: string) {
+  return str.replace(/([A-Z])/g, "_$1").toLowerCase();
+}
 
 export async function listCollectionsByStoreId(storeId: string) {
   return db
@@ -27,8 +32,15 @@ export async function getCollectionByIdForStore(id: string, storeId: string) {
 }
 
 export async function insertCollection(data: typeof storeCollectionsTable.$inferInsert) {
-  const [row] = await db.insert(storeCollectionsTable).values(data).returning();
-  return row ?? null;
+  const entries = Object.entries(data).filter(([, v]) => v !== undefined);
+  const cols = entries.map(([k]) => snakeCase(k));
+  const values = entries.map(([, v]) => (typeof v === "object" && v !== null ? JSON.stringify(v) : v));
+  const params = values.map((_, i) => `$${i + 1}`);
+  const { rows } = await pool.query(
+    `INSERT INTO store_collections (${cols.join(", ")}) VALUES (${params.join(", ")}) RETURNING *`,
+    values,
+  );
+  return rows[0] ?? null;
 }
 
 export async function updateCollection(
@@ -36,20 +48,22 @@ export async function updateCollection(
   storeId: string,
   patch: Partial<typeof storeCollectionsTable.$inferInsert>,
 ) {
-  const [row] = await db
-    .update(storeCollectionsTable)
-    .set(patch)
-    .where(and(eq(storeCollectionsTable.id, id), eq(storeCollectionsTable.storeId, storeId)))
-    .returning();
-  return row ?? null;
+  const entries = Object.entries(patch).filter(([, v]) => v !== undefined);
+  const setClauses = entries.map(([k], i) => `${snakeCase(k)} = $${i + 1}`);
+  const values = entries.map(([, v]) => (typeof v === "object" && v !== null ? JSON.stringify(v) : v));
+  const { rows } = await pool.query(
+    `UPDATE store_collections SET ${setClauses.join(", ")} WHERE id = $${values.length + 1} AND store_id = $${values.length + 2} RETURNING *`,
+    [...values, id, storeId],
+  );
+  return rows[0] ?? null;
 }
 
 export async function deleteCollection(id: string, storeId: string) {
-  const [row] = await db
-    .delete(storeCollectionsTable)
-    .where(and(eq(storeCollectionsTable.id, id), eq(storeCollectionsTable.storeId, storeId)))
-    .returning();
-  return row ?? null;
+  const { rows } = await pool.query(
+    "DELETE FROM store_collections WHERE id = $1 AND store_id = $2 RETURNING *",
+    [id, storeId],
+  );
+  return rows[0] ?? null;
 }
 
 export async function listRulesByCollectionId(collectionId: string): Promise<CollectionRule[]> {
@@ -60,17 +74,15 @@ export async function replaceCollectionRules(
   collectionId: string,
   rules: { field: string; operator: string; value: string }[],
 ) {
-  await db
-    .delete(storeCollectionRulesTable)
-    .where(eq(storeCollectionRulesTable.collectionId, collectionId));
+  await pool.query("DELETE FROM store_collection_rules WHERE collection_id = $1", [collectionId]);
   if (rules.length === 0) return;
-  await db.insert(storeCollectionRulesTable).values(
-    rules.map((r) => ({
-      collectionId,
-      field: r.field,
-      operator: r.operator,
-      value: r.value,
-    })),
+  const values = rules.flatMap((r) => [collectionId, r.field, r.operator, r.value]);
+  const placeholders = rules.map(
+    (_, i) => `($${i * 4 + 1}, $${i * 4 + 2}, $${i * 4 + 3}, $${i * 4 + 4})`,
+  ).join(", ");
+  await pool.query(
+    `INSERT INTO store_collection_rules (collection_id, field, operator, value) VALUES ${placeholders}`,
+    values,
   );
 }
 
@@ -97,14 +109,15 @@ export async function setCollectionProducts(
     .where(and(eq(productsTable.storeId, storeId), inArray(productsTable.id, productIds)));
   const idSet = new Set(valid.map((r) => r.id));
   const ordered = productIds.filter((id) => idSet.has(id));
-  await db.delete(storeCollectionProductsTable).where(eq(storeCollectionProductsTable.collectionId, collectionId));
+  await pool.query("DELETE FROM store_collection_products WHERE collection_id = $1", [collectionId]);
   if (ordered.length === 0) return 0;
-  await db.insert(storeCollectionProductsTable).values(
-    ordered.map((productId, i) => ({
-      collectionId,
-      productId,
-      sortOrder: i,
-    })),
+  const values = ordered.flatMap((productId, i) => [collectionId, productId, i]);
+  const placeholders = ordered.map(
+    (_, i) => `($${i * 3 + 1}, $${i * 3 + 2}, $${i * 3 + 3})`,
+  ).join(", ");
+  await pool.query(
+    `INSERT INTO store_collection_products (collection_id, product_id, sort_order) VALUES ${placeholders}`,
+    values,
   );
   return ordered.length;
 }
@@ -201,14 +214,12 @@ export async function setProductCollectionsForProduct(
     );
   const manualIds = manualList.map((m) => m.id);
   if (manualIds.length > 0) {
-    await db
-      .delete(storeCollectionProductsTable)
-      .where(
-        and(
-          eq(storeCollectionProductsTable.productId, productId),
-          inArray(storeCollectionProductsTable.collectionId, manualIds),
-        ),
-      );
+    const params = [productId, ...manualIds];
+    const placeholders = manualIds.map((_, i) => `$${i + 2}`).join(", ");
+    await pool.query(
+      `DELETE FROM store_collection_products WHERE product_id = $1 AND collection_id IN (${placeholders})`,
+      params,
+    );
   }
   for (const cid of collectionIds) {
     const nextOrder = await db
@@ -218,7 +229,10 @@ export async function setProductCollectionsForProduct(
       .orderBy(desc(storeCollectionProductsTable.sortOrder))
       .limit(1);
     const sortOrder = (nextOrder[0]?.n ?? -1) + 1;
-    await db.insert(storeCollectionProductsTable).values({ collectionId: cid, productId, sortOrder });
+    await pool.query(
+      "INSERT INTO store_collection_products (collection_id, product_id, sort_order) VALUES ($1, $2, $3)",
+      [cid, productId, sortOrder],
+    );
   }
   return { ok: true as const };
 }

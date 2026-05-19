@@ -13,7 +13,7 @@
  */
 
 import { eventBus, type EventPayload, type EventType } from "./eventBus";
-import { db } from "../db";
+import { pool, db } from "../db";
 import { storesTable, ordersTable, whatsappLogsTable } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -169,13 +169,10 @@ async function sendWhatsappMessage(
 
   try {
     // Log the message
-    await db.insert(whatsappLogsTable).values({
-      id: randomUUID(),
-      storeId,
-      phone: normalizedPhone,
-      message,
-      status: "pending",
-    });
+    await pool.query(
+      `INSERT INTO whatsapp_logs (id, store_id, phone, message, status) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [randomUUID(), storeId, normalizedPhone, message, "pending"]
+    );
 
     // Send via Ultramsg API
     const response = await fetch(

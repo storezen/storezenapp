@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { db, cmsPagesTable, cmsPageBlocksTable, cmsRevisionsTable } from "../db";
+import { pool, db, cmsPagesTable, cmsPageBlocksTable, cmsRevisionsTable } from "../db";
 import type { CmsLayout } from "../db/schema";
 import { randomUUID } from "node:crypto";
 
@@ -63,19 +63,11 @@ export async function createCmsPage(data: {
   kind: string;
   layout?: CmsLayout;
 }) {
-  const [page] = await db
-    .insert(cmsPagesTable)
-    .values({
-      id: randomUUID(),
-      storeId: data.storeId,
-      title: data.title,
-      slug: data.slug,
-      kind: data.kind,
-      layout: data.layout ?? [],
-      isPublished: false,
-    })
-    .returning();
-  return page;
+  const { rows } = await pool.query(
+    "INSERT INTO cms_pages (id, store_id, title, slug, kind, layout, is_published) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
+    [randomUUID(), data.storeId, data.title, data.slug, data.kind, JSON.stringify(data.layout ?? []), false],
+  );
+  return rows[0];
 }
 
 export async function updateCmsPage(
@@ -93,25 +85,52 @@ export async function updateCmsPage(
     customHead: string | null;
   }>,
 ) {
-  const [page] = await db
-    .update(cmsPagesTable)
-    .set({ ...data, updatedAt: new Date() })
-    .where(eq(cmsPagesTable.id, pageId))
-    .returning();
-  return page ?? null;
+  const colMap: Record<string, string> = {
+    title: "title",
+    slug: "slug",
+    kind: "kind",
+    layout: "layout",
+    isPublished: "is_published",
+    publishAt: "publish_at",
+    seoTitle: "seo_title",
+    seoDescription: "seo_description",
+    seoImage: "seo_image",
+    customHead: "custom_head",
+  };
+  const entries = Object.entries(data).filter(([_, v]) => v !== undefined) as [string, unknown][];
+  const setClauses: string[] = [];
+  const values: unknown[] = [];
+  let idx = 1;
+  for (const [key, value] of entries) {
+    const col = colMap[key];
+    if (!col) continue;
+    setClauses.push(`${col} = $${idx++}`);
+    values.push(key === "layout" ? JSON.stringify(value) : value);
+  }
+  if (setClauses.length === 0) {
+    const { rows } = await pool.query("SELECT * FROM cms_pages WHERE id = $1 LIMIT 1", [pageId]);
+    return rows[0] ?? null;
+  }
+  setClauses.push(`updated_at = $${idx++}`);
+  values.push(new Date());
+  values.push(pageId);
+  const { rows } = await pool.query(
+    `UPDATE cms_pages SET ${setClauses.join(", ")} WHERE id = $${idx} RETURNING *`,
+    values,
+  );
+  return rows[0] ?? null;
 }
 
 export async function deleteCmsPage(pageId: string) {
-  await db.delete(cmsPagesTable).where(eq(cmsPagesTable.id, pageId));
+  await pool.query("DELETE FROM cms_pages WHERE id = $1", [pageId]);
 }
 
 export async function publishCmsPage(pageId: string) {
-  const [page] = await db
-    .update(cmsPagesTable)
-    .set({ isPublished: true, updatedAt: new Date() })
-    .where(eq(cmsPagesTable.id, pageId))
-    .returning();
-  return page ?? null;
+  const { rows } = await pool.query(
+    "UPDATE cms_pages SET is_published = $1, updated_at = $2 WHERE id = $3 RETURNING *",
+    [true, new Date(), pageId],
+  );
+  return rows[0] ?? null;
 }
 
 export async function saveCmsRevision(
@@ -119,16 +138,11 @@ export async function saveCmsRevision(
   layout: CmsLayout,
   type: "autosave" | "draft" | "published" = "autosave",
 ) {
-  const [revision] = await db
-    .insert(cmsRevisionsTable)
-    .values({
-      id: randomUUID(),
-      pageId,
-      layoutSnapshot: layout,
-      type,
-    })
-    .returning();
-  return revision;
+  const { rows } = await pool.query(
+    "INSERT INTO cms_revisions (id, page_id, layout_snapshot, type) VALUES ($1, $2, $3, $4) RETURNING *",
+    [randomUUID(), pageId, JSON.stringify(layout), type],
+  );
+  return rows[0];
 }
 
 export async function listCmsRevisions(pageId: string, limit = 20) {
@@ -166,12 +180,11 @@ export async function findCmsRevisionById(revisionId: string) {
 export async function restoreCmsRevision(revisionId: string) {
   const revision = await findCmsRevisionById(revisionId);
   if (!revision) return null;
-  const [page] = await db
-    .update(cmsPagesTable)
-    .set({ layout: revision.layoutSnapshot as CmsLayout, updatedAt: new Date() })
-    .where(eq(cmsPagesTable.id, revision.pageId))
-    .returning();
-  return page ?? null;
+  const { rows } = await pool.query(
+    "UPDATE cms_pages SET layout = $1, updated_at = $2 WHERE id = $3 RETURNING *",
+    [JSON.stringify(revision.layoutSnapshot), new Date(), revision.pageId],
+  );
+  return rows[0] ?? null;
 }
 
 export const cmsRepository = {

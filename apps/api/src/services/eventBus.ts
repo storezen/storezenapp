@@ -6,7 +6,7 @@
  */
 
 import { EventEmitter } from "events";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { orderEventsTable } from "../db/schema";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -123,16 +123,10 @@ class EventBus {
 
     // 1. Store event in database
     try {
-      await db.insert(orderEventsTable).values({
-        id: randomUUID(),
-        orderId,
-        storeId,
-        eventType,
-        previousStatus,
-        newStatus,
-        metadata: metadata || {},
-        createdAt: new Date(timestamp),
-      });
+      await pool.query(
+        `INSERT INTO order_events (id, order_id, store_id, event_type, previous_status, new_status, metadata, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [randomUUID(), orderId, storeId, eventType, previousStatus, newStatus, JSON.stringify(metadata || {}), new Date(timestamp)],
+      );
     } catch (error) {
       logger.error({ err: error, orderId, eventType }, "EventBus: Failed to store event");
     }

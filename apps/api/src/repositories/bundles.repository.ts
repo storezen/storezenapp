@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db, bundleItemsTable, bundlesTable, productsTable } from "../db";
+import { db, pool, bundleItemsTable, bundlesTable, productsTable } from "../db";
 
 export async function findBundlesByStoreId(storeId: string) {
   return db
@@ -50,18 +50,12 @@ export async function createBundle(data: {
   discountType: string;
   discountValue: number;
 }) {
-  const [bundle] = await db
-    .insert(bundlesTable)
-    .values({
-      id: crypto.randomUUID(),
-      storeId: data.storeId,
-      name: data.name,
-      slug: data.slug,
-      discountType: data.discountType,
-      discountValue: String(data.discountValue),
-    })
-    .returning();
-  return bundle;
+  const id = crypto.randomUUID();
+  const { rows } = await pool.query(
+    `INSERT INTO "bundles" ("id", "store_id", "name", "slug", "discount_type", "discount_value") VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [id, data.storeId, data.name, data.slug, data.discountType, String(data.discountValue)]
+  );
+  return rows[0];
 }
 
 export async function updateBundle(
@@ -74,46 +68,48 @@ export async function updateBundle(
     isActive?: boolean;
   }
 ) {
-  const [bundle] = await db
-    .update(bundlesTable)
-    .set({
-      ...(data.name && { name: data.name }),
-      ...(data.slug && { slug: data.slug }),
-      ...(data.discountType && { discountType: data.discountType }),
-      ...(data.discountValue !== undefined && { discountValue: String(data.discountValue) }),
-      ...(data.isActive !== undefined && { isActive: data.isActive }),
-    })
-    .where(eq(bundlesTable.id, id))
-    .returning();
-  return bundle;
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  let idx = 1;
+  if (data.name) { sets.push(`"name" = $${idx++}`); values.push(data.name); }
+  if (data.slug) { sets.push(`"slug" = $${idx++}`); values.push(data.slug); }
+  if (data.discountType) { sets.push(`"discount_type" = $${idx++}`); values.push(data.discountType); }
+  if (data.discountValue !== undefined) { sets.push(`"discount_value" = $${idx++}`); values.push(String(data.discountValue)); }
+  if (data.isActive !== undefined) { sets.push(`"is_active" = $${idx++}`); values.push(data.isActive); }
+  if (sets.length === 0) return;
+  values.push(id);
+  const { rows } = await pool.query(
+    `UPDATE "bundles" SET ${sets.join(", ")} WHERE "id" = $${idx} RETURNING *`,
+    values
+  );
+  return rows[0] ?? null;
 }
 
 export async function deleteBundle(id: string) {
-  await db.delete(bundleItemsTable).where(eq(bundleItemsTable.bundleId, id));
-  await db.delete(bundlesTable).where(eq(bundlesTable.id, id));
+  await pool.query(`DELETE FROM "bundle_items" WHERE "bundle_id" = $1`, [id]);
+  await pool.query(`DELETE FROM "bundles" WHERE "id" = $1`, [id]);
 }
 
 export async function addBundleItem(bundleId: string, productId: string, quantity: number = 1) {
-  const [item] = await db
-    .insert(bundleItemsTable)
-    .values({ bundleId, productId, quantity })
-    .returning();
-  return item;
+  const { rows } = await pool.query(
+    `INSERT INTO "bundle_items" ("bundle_id", "product_id", "quantity") VALUES ($1, $2, $3) RETURNING *`,
+    [bundleId, productId, quantity]
+  );
+  return rows[0];
 }
 
 export async function removeBundleItem(id: string) {
-  await db.delete(bundleItemsTable).where(eq(bundleItemsTable.id, id));
+  await pool.query(`DELETE FROM "bundle_items" WHERE "id" = $1`, [id]);
 }
 
 export async function updateBundleItem(id: string, quantity: number) {
-  const [item] = await db
-    .update(bundleItemsTable)
-    .set({ quantity })
-    .where(eq(bundleItemsTable.id, id))
-    .returning();
-  return item;
+  const { rows } = await pool.query(
+    `UPDATE "bundle_items" SET "quantity" = $1 WHERE "id" = $2 RETURNING *`,
+    [quantity, id]
+  );
+  return rows[0];
 }
 
 export async function clearBundleItems(bundleId: string) {
-  await db.delete(bundleItemsTable).where(eq(bundleItemsTable.bundleId, bundleId));
+  await pool.query(`DELETE FROM "bundle_items" WHERE "bundle_id" = $1`, [bundleId]);
 }

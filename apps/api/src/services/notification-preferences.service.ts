@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { notificationPreferencesTable } from "../db/schema";
 
 export async function getNotificationPreferences(storeId: string) {
@@ -29,22 +29,14 @@ export async function upsertNotificationPreference(
     .limit(1);
 
   if (existing.length > 0) {
-    await db
-      .update(notificationPreferencesTable)
-      .set({ enabled })
-      .where(
-        and(
-          eq(notificationPreferencesTable.storeId, storeId),
-          eq(notificationPreferencesTable.channel, channel),
-          eq(notificationPreferencesTable.eventType, eventType),
-        ),
-      );
+    await pool.query(
+      `UPDATE notification_preferences SET enabled = $1 WHERE store_id = $2 AND channel = $3 AND event_type = $4`,
+      [enabled, storeId, channel, eventType],
+    );
   } else {
-    await db.insert(notificationPreferencesTable).values({
-      storeId,
-      channel,
-      eventType,
-      enabled,
-    });
+    await pool.query(
+      `INSERT INTO notification_preferences (store_id, channel, event_type, enabled) VALUES ($1, $2, $3, $4)`,
+      [storeId, channel, eventType, enabled],
+    );
   }
 }
