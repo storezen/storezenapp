@@ -274,6 +274,12 @@ export async function findProductById(id: string) {
   return product ?? null;
 }
 
+function toDbJson(val: unknown): unknown {
+  if (val === null || val === undefined) return null;
+  if (Array.isArray(val) || typeof val === "object") return JSON.stringify(val);
+  return val;
+}
+
 export async function createProduct(data: typeof productsTable.$inferInsert) {
   const raw = await db.execute(sql`
     INSERT INTO "products" (
@@ -286,8 +292,8 @@ export async function createProduct(data: typeof productsTable.$inferInsert) {
     ) VALUES (
       ${data.id}, ${data.storeId}, ${data.name}, ${data.slug}, ${data.description},
       ${data.price}, ${data.salePrice}, ${data.costPrice}, ${data.stock}, ${data.lowStockThreshold},
-      ${data.images}, ${data.variants}, ${data.urduDescription}, ${data.tiktokCaption}, ${data.whatsappText},
-      ${data.metaTitle}, ${data.metaDesc}, ${data.category}, ${data.tags},
+      ${toDbJson(data.images)}, ${toDbJson(data.variants)}, ${data.urduDescription}, ${data.tiktokCaption}, ${data.whatsappText},
+      ${data.metaTitle}, ${data.metaDesc}, ${data.category}, ${toDbJson(data.tags)},
       ${data.isActive}, ${data.isFeatured}, ${data.isDraft}, ${data.vendor}, ${data.productType},
       ${data.sku}, ${data.barcode}, ${data.trackInventory}, ${data.sortOrder}, ${data.publishAt}
     ) RETURNING *
@@ -305,10 +311,10 @@ export async function updateProduct(id: string, data: Partial<typeof productsTab
   if (data.costPrice !== undefined) pairs.push(sql`"cost_price" = ${data.costPrice}`);
   if (data.stock !== undefined) pairs.push(sql`"stock" = ${data.stock}`);
   if (data.lowStockThreshold !== undefined) pairs.push(sql`"low_stock_threshold" = ${data.lowStockThreshold}`);
-  if (data.images !== undefined) pairs.push(sql`"images" = ${data.images}`);
-  if (data.variants !== undefined) pairs.push(sql`"variants" = ${data.variants}`);
+  if (data.images !== undefined) pairs.push(sql`"images" = ${toDbJson(data.images)}`);
+  if (data.variants !== undefined) pairs.push(sql`"variants" = ${toDbJson(data.variants)}`);
   if (data.category !== undefined) pairs.push(sql`"category" = ${data.category}`);
-  if (data.tags !== undefined) pairs.push(sql`"tags" = ${data.tags}`);
+  if (data.tags !== undefined) pairs.push(sql`"tags" = ${toDbJson(data.tags)}`);
   if (data.isActive !== undefined) pairs.push(sql`"is_active" = ${data.isActive}`);
   if (data.isFeatured !== undefined) pairs.push(sql`"is_featured" = ${data.isFeatured}`);
   if (data.isDraft !== undefined) pairs.push(sql`"is_draft" = ${data.isDraft}`);
