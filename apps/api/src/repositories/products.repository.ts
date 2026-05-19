@@ -307,6 +307,8 @@ const productColMap: Record<string, string> = {
   createdAt: "created_at",
 };
 
+const jsonbCols = new Set(["images", "variants", "tags"]);
+
 export async function createProduct(data: typeof productsTable.$inferInsert) {
   const cols: string[] = [];
   const vals: any[] = [];
@@ -317,7 +319,7 @@ export async function createProduct(data: typeof productsTable.$inferInsert) {
     const col = productColMap[k];
     if (!col) continue;
     cols.push(`"${col}"`);
-    vals.push(v);
+    vals.push(jsonbCols.has(k) && typeof v === "object" ? JSON.stringify(v) : v);
     pads.push(`$${++i}`);
   }
   const raw = await pool.query(
