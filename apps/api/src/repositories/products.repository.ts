@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { db, productsTable, storesTable } from "../db";
+import { db, productsTable, storesTable, pool } from "../db";
 import { getCollectionByIdForStore, getProductIdsInCollection } from "./store-collections.repository";
 
 type PublicFilter = {
@@ -275,24 +275,29 @@ export async function findProductById(id: string) {
 }
 
 export async function createProduct(data: typeof productsTable.$inferInsert) {
-  const raw = await db.execute(sql`
-    INSERT INTO "products" (
-      "id", "store_id", "name", "slug", "description",
-      "price", "sale_price", "cost_price", "stock", "low_stock_threshold",
-      "images", "variants", "urdu_description", "tiktok_caption", "whatsapp_text",
-      "meta_title", "meta_desc", "category", "tags",
-      "is_active", "is_featured", "is_draft", "vendor", "product_type",
-      "sku", "barcode", "track_inventory", "sort_order", "publish_at"
-    ) VALUES (
-      ${data.id}, ${data.storeId}, ${data.name}, ${data.slug}, ${data.description},
-      ${data.price}, ${data.salePrice}, ${data.costPrice}, ${data.stock}, ${data.lowStockThreshold},
-      ${JSON.stringify(data.images ?? [])}::jsonb, ${JSON.stringify(data.variants ?? {})}::jsonb,
-      ${data.urduDescription}, ${data.tiktokCaption}, ${data.whatsappText},
-      ${data.metaTitle}, ${data.metaDesc}, ${data.category}, ${JSON.stringify(data.tags ?? [])}::jsonb,
-      ${data.isActive}, ${data.isFeatured}, ${data.isDraft}, ${data.vendor}, ${data.productType},
-      ${data.sku}, ${data.barcode}, ${data.trackInventory}, ${data.sortOrder}, ${data.publishAt}
-    ) RETURNING *
-  `);
+  const cols = [
+    "id", "store_id", "name", "slug", "description",
+    "price", "sale_price", "cost_price", "stock", "low_stock_threshold",
+    "images", "variants", "urdu_description", "tiktok_caption", "whatsapp_text",
+    "meta_title", "meta_desc", "category", "tags",
+    "is_active", "is_featured", "is_draft", "vendor", "product_type",
+    "sku", "barcode", "track_inventory", "sort_order", "publish_at",
+  ];
+  const vals: any[] = [
+    data.id, data.storeId, data.name, data.slug, data.description,
+    data.price, data.salePrice, data.costPrice, data.stock, data.lowStockThreshold,
+    JSON.stringify(data.images ?? []), JSON.stringify(data.variants ?? []),
+    data.urduDescription, data.tiktokCaption, data.whatsappText,
+    data.metaTitle, data.metaDesc, data.category, JSON.stringify(data.tags ?? []),
+    data.isActive, data.isFeatured, data.isDraft, data.vendor, data.productType,
+    data.sku, data.barcode, data.trackInventory, data.sortOrder, data.publishAt,
+  ];
+  const placeholders = vals.map((_, i) => `$${i + 1}`).join(", ");
+  const quoted = cols.map((c) => `"${c}"`).join(", ");
+  const raw = await pool.query(
+    `INSERT INTO "products" (${quoted}) VALUES (${placeholders}) RETURNING *`,
+    vals,
+  );
   return raw.rows?.[0] as typeof productsTable.$inferSelect;
 }
 
@@ -306,10 +311,10 @@ export async function updateProduct(id: string, data: Partial<typeof productsTab
   if (data.costPrice !== undefined) pairs.push(sql`"cost_price" = ${data.costPrice}`);
   if (data.stock !== undefined) pairs.push(sql`"stock" = ${data.stock}`);
   if (data.lowStockThreshold !== undefined) pairs.push(sql`"low_stock_threshold" = ${data.lowStockThreshold}`);
-  if (data.images !== undefined) pairs.push(sql`"images" = ${JSON.stringify(data.images)}::jsonb`);
-  if (data.variants !== undefined) pairs.push(sql`"variants" = ${JSON.stringify(data.variants)}::jsonb`);
+  if (data.images !== undefined) pairs.push(sql`"images" = CAST(${JSON.stringify(data.images)} AS jsonb)`);
+  if (data.variants !== undefined) pairs.push(sql`"variants" = CAST(${JSON.stringify(data.variants)} AS jsonb)`);
   if (data.category !== undefined) pairs.push(sql`"category" = ${data.category}`);
-  if (data.tags !== undefined) pairs.push(sql`"tags" = ${JSON.stringify(data.tags)}::jsonb`);
+  if (data.tags !== undefined) pairs.push(sql`"tags" = CAST(${JSON.stringify(data.tags)} AS jsonb)`);
   if (data.isActive !== undefined) pairs.push(sql`"is_active" = ${data.isActive}`);
   if (data.isFeatured !== undefined) pairs.push(sql`"is_featured" = ${data.isFeatured}`);
   if (data.isDraft !== undefined) pairs.push(sql`"is_draft" = ${data.isDraft}`);
