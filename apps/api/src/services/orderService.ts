@@ -271,9 +271,11 @@ export async function updateStatus(
 
   // Update updatedAt timestamp + record status history
   await pool.query(`UPDATE "orders" SET "updated_at" = $1 WHERE "id" = $2`, [new Date(), orderId]);
+  const uid = updated?.id || orderId;
+  const sid = updated?.store_id || storeId;
   await pool.query(
     `INSERT INTO "order_status_history" ("id", "order_id", "store_id", "previous_status", "next_status", "changed_by", "actor_type") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [randomUUID(), updated.id, updated.storeId, prevStatus, newStatus, actor?.id ?? "system", actor?.type ?? "system"],
+    [randomUUID(), uid, sid, prevStatus, newStatus, actor?.id ?? "system", actor?.type ?? "system"],
   );
 
   // Emit status update event with correct event type from state machine
@@ -292,32 +294,30 @@ export async function updateStatus(
     await pool.query(`DELETE FROM "conversation_state" WHERE "order_id" = $1`, [orderId]);
   }
 
-  if (targetState === ORDER_STATES.DELIVERED && prevStatus !== "delivered" && updated.refCode) {
-    // Credit influencer commission on delivery
+  if (targetState === ORDER_STATES.DELIVERED && prevStatus !== "delivered" && order.refCode) {
     const [influencer] = await db
       .select()
       .from(influencersTable)
       .where(
         and(
-          eq(influencersTable.storeId, updated.storeId),
-          eq(influencersTable.refCode, updated.refCode)
+          eq(influencersTable.storeId, storeId),
+          eq(influencersTable.refCode, order.refCode)
         )
       )
       .limit(1);
 
     if (influencer) {
-      const commission = (Number(updated.total ?? 0) * Number(influencer.commissionPercent ?? 0)) / 100;
+      const commission = (Number(order.total ?? 0) * Number(influencer.commissionPercent ?? 0)) / 100;
       await pool.query(
         `UPDATE "influencers" SET "total_orders" = $1, "total_commission" = $2 WHERE "id" = $3`,
         [Number(influencer.totalOrders ?? 0) + 1, String(Number(influencer.totalCommission ?? 0) + commission), influencer.id],
       );
 
-      // Log conversion in referral tracking
-      convertReferral(orderId, Number(updated.total ?? 0)).catch((err) => logger.error({ err }, "Referral conversion failed"));
+      convertReferral(orderId, Number(order.total ?? 0)).catch((err) => logger.error({ err }, "Referral conversion failed"));
     }
   }
 
-  return updated;
+  return order;
 }
 
 // ── Process WhatsApp Confirmation Reply ───────────────────────────────────────
