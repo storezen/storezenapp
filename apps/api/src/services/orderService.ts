@@ -239,7 +239,7 @@ export async function placeOrder(data: PlaceOrderInput) {
       // non-blocking
     }
 
-    return order;
+  return { ...order, orderStatus: targetState };
 }
 
 // ── Update Order Status (State Machine) ─────────────────────────────────────
