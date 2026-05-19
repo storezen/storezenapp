@@ -81,9 +81,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   });
 
   useEffect(() => {
+    if (pathname === "/admin/login") return;
     if (!loading && !user) router.push("/admin/login");
     if (!loading && user && !user.isAdmin && user.plan !== "admin") router.push("/account");
-  }, [user, loading, router]);
+  }, [user, loading, router, pathname]);
 
   useEffect(() => {
     // Auto-expand the section containing current route
