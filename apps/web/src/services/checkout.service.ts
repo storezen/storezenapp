@@ -7,6 +7,7 @@ type PlaceOrderInput = {
   customerEmail?: string;
   customerCity: string;
   customerAddress: string;
+  notes?: string;
   paymentMethod: string;
   couponCode?: string;
   items: Array<{ productId: string; quantity: number; variantId?: string }>;
