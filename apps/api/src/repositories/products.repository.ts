@@ -274,6 +274,39 @@ export async function findProductById(id: string) {
   return product ?? null;
 }
 
+const productColMap: Record<string, string> = {
+  id: "id",
+  storeId: "store_id",
+  name: "name",
+  slug: "slug",
+  description: "description",
+  price: "price",
+  salePrice: "sale_price",
+  costPrice: "cost_price",
+  stock: "stock",
+  lowStockThreshold: "low_stock_threshold",
+  images: "images",
+  variants: "variants",
+  urduDescription: "urdu_description",
+  tiktokCaption: "tiktok_caption",
+  whatsappText: "whatsapp_text",
+  metaTitle: "meta_title",
+  metaDesc: "meta_desc",
+  category: "category",
+  tags: "tags",
+  isActive: "is_active",
+  isFeatured: "is_featured",
+  isDraft: "is_draft",
+  vendor: "vendor",
+  productType: "product_type",
+  sku: "sku",
+  barcode: "barcode",
+  trackInventory: "track_inventory",
+  sortOrder: "sort_order",
+  publishAt: "publish_at",
+  createdAt: "created_at",
+};
+
 export async function createProduct(data: typeof productsTable.$inferInsert) {
   const cols: string[] = [];
   const vals: any[] = [];
@@ -281,7 +314,9 @@ export async function createProduct(data: typeof productsTable.$inferInsert) {
   let i = 0;
   for (const [k, v] of Object.entries(data)) {
     if (v === undefined) continue;
-    cols.push(`"${k}"`);
+    const col = productColMap[k];
+    if (!col) continue;
+    cols.push(`"${col}"`);
     vals.push(v);
     pads.push(`$${++i}`);
   }
