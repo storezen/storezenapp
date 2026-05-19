@@ -2,8 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap");
-
 html {
   scroll-behavior: smooth;
 }
@@ -12,14 +10,21 @@ body {
   margin: 0;
   padding: 0;
   background: #ffffff;
-  color: #1a1a1a;
-  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  color: #0F172A;
+  font-family: var(--font-nunito), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── Dark Mode Global Overrides ────────────────────────────────────────────── */
-/* These override common light-theme classes when .dark is on <html>.
-   Components with explicit dark: variants (Input, Button, Card, Dialog etc.)
-   take precedence via Tailwind's class-based dark mode. */
+/* ── Light Mode Override Classes ────────────────────────────── */
+h1, h2, h3, h4, h5, h6,
+.font-heading {
+  font-family: var(--font-rubik), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* ── Dark Mode Global Overrides ────────────────────────────── */
 .dark body {
   background: #09090b;
   color: #f4f4f5;
@@ -54,12 +59,12 @@ body {
 .dark .divide-zinc-100 > * + * { border-color: #27272a; }
 .dark .divide-zinc-200 > * + * { border-color: #3f3f46; }
 
-/* Light-colored shadows → use black instead of zinc in dark mode */
+/* Shadows */
 .dark .shadow-zinc-200\/40 { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.2); }
 .dark .shadow-zinc-200\/10 { box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.2); }
 .dark .shadow-zinc-200 { box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.2); }
 
-/* Border-dashed variants for setup pages etc. */
+/* Border-dashed */
 .dark .border-dashed.border-zinc-200 { border-color: #3f3f46; }
 
 /* Hover variants */
@@ -71,23 +76,23 @@ body {
 .dark .hover\:text-zinc-700:hover { color: #d4d4d8; }
 .dark .hover\:text-zinc-600:hover { color: #a1a1aa; }
 
-/* Status badge backgrounds (emerald-50, amber-50, etc.) */
-.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.1); }
+/* Status badges */
+.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.15); }
 .dark .text-emerald-700 { color: #34d399; }
-.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.1); }
+.dark .text-emerald-600 { color: #34d399; }
+.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.15); }
 .dark .text-amber-700 { color: #fbbf24; }
 .dark .text-amber-800 { color: #f59e0b; }
-.dark .bg-red-50 { background-color: rgb(239 68 68 / 0.1); }
+.dark .bg-red-50 { background-color: rgb(239 68 68 / 0.15); }
 .dark .text-red-600 { color: #f87171; }
-.dark .bg-violet-50 { background-color: rgb(139 92 246 / 0.1); }
+.dark .bg-violet-50 { background-color: rgb(139 92 246 / 0.15); }
 .dark .text-violet-700 { color: #a78bfa; }
 .dark .text-violet-600 { color: #8b5cf6; }
-.dark .bg-blue-50 { background-color: rgb(59 130 246 / 0.1); }
+.dark .bg-blue-50 { background-color: rgb(59 130 246 / 0.15); }
 .dark .text-blue-700 { color: #60a5fa; }
 .dark .text-blue-800 { color: #3b82f6; }
-
-/* Gray text overrides for status/labels */
-.dark .text-emerald-600 { color: #34d399; }
+.dark .bg-rose-50 { background-color: rgb(225 29 72 / 0.15); }
+.dark .text-rose-600 { color: #fb7185; }
 
 /* Custom utility overrides */
 .dark .product-card-img { background-color: rgb(39 39 42); }
@@ -95,11 +100,9 @@ body {
   background: linear-gradient(90deg, #27272a 25%, #3f3f46 37%, #27272a 63%);
 }
 
-/* Opacity variants not covered generically */
+/* Opacity variants */
 .dark .bg-white\/10 { background-color: rgb(24 24 27 / 0.1); }
 .dark .bg-zinc-50\/60 { background-color: rgb(24 24 27 / 0.6); }
-
-
 
 * {
   box-sizing: border-box;
@@ -124,7 +127,9 @@ body {
 }
 
 .heading-font {
-  font-family: var(--font-poppins), sans-serif;
+  font-family: var(--font-rubik), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .skeleton {
@@ -138,7 +143,7 @@ body {
 }
 
 .section-title {
-  font-family: var(--font-poppins), sans-serif;
+  font-family: var(--font-rubik), sans-serif;
   font-weight: 700;
 }
 

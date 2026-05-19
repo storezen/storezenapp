@@ -3,12 +3,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-2",
+  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50 focus-visible:ring-offset-2",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-primary text-primary-foreground shadow",
+          "border-transparent bg-rose-600 text-white shadow",
         secondary:
           "border-transparent bg-secondary text-secondary-foreground",
         destructive:
@@ -21,9 +21,9 @@ const badgeVariants = cva(
         info:
           "border-transparent bg-blue-100 text-blue-800 font-semibold",
         sale:
-          "border-transparent bg-red-500 text-white font-bold",
+          "border-transparent bg-rose-600 text-white font-bold",
         new:
-          "border-transparent bg-emerald-600 text-white font-bold",
+          "border-transparent bg-blue-600 text-white font-bold",
         bestseller:
           "border-transparent bg-zinc-900 text-white font-bold",
         limited:

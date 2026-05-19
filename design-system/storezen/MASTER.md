@@ -7,8 +7,8 @@
 ---
 
 **Project:** Storezen
-**Generated:** 2026-05-19 05:33:40
-**Category:** Micro SaaS
+**Generated:** 2026-05-19 06:41:49
+**Category:** E-commerce
 
 ---
 
@@ -18,18 +18,18 @@
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#7C3AED` | `--color-primary` |
+| Primary | `#E11D48` | `--color-primary` |
 | On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#A78BFA` | `--color-secondary` |
-| Accent/CTA | `#16A34A` | `--color-accent` |
-| Background | `#FAF5FF` | `--color-background` |
-| Foreground | `#4C1D95` | `--color-foreground` |
-| Muted | `#ECEEF9` | `--color-muted` |
-| Border | `#DDD6FE` | `--color-border` |
+| Secondary | `#FB7185` | `--color-secondary` |
+| Accent/CTA | `#2563EB` | `--color-accent` |
+| Background | `#FFF1F2` | `--color-background` |
+| Foreground | `#881337` | `--color-foreground` |
+| Muted | `#F0ECF2` | `--color-muted` |
+| Border | `#FECDD3` | `--color-border` |
 | Destructive | `#DC2626` | `--color-destructive` |
-| Ring | `#7C3AED` | `--color-ring` |
+| Ring | `#E11D48` | `--color-ring` |
 
-**Color Notes:** Trust purple + transaction green [Accent adjusted from #22C55E for WCAG 3:1]
+**Color Notes:** Vibrant rose + engagement blue
 
 ### Typography
 
@@ -73,7 +73,7 @@
 ```css
 /* Primary Button */
 .btn-primary {
-  background: #16A34A;
+  background: #2563EB;
   color: white;
   padding: 12px 24px;
   border-radius: 8px;
@@ -90,8 +90,8 @@
 /* Secondary Button */
 .btn-secondary {
   background: transparent;
-  color: #7C3AED;
-  border: 2px solid #7C3AED;
+  color: #E11D48;
+  border: 2px solid #E11D48;
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
@@ -104,7 +104,7 @@
 
 ```css
 .card {
-  background: #FAF5FF;
+  background: #FFF1F2;
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--shadow-md);
@@ -130,9 +130,9 @@
 }
 
 .input:focus {
-  border-color: #7C3AED;
+  border-color: #E11D48;
   outline: none;
-  box-shadow: 0 0 0 3px #7C3AED20;
+  box-shadow: 0 0 0 3px #E11D4820;
 }
 ```
 
@@ -158,13 +158,13 @@
 
 ## Style Guidelines
 
-**Style:** Motion-Driven
+**Style:** Vibrant & Block-based
 
-**Keywords:** Animation-heavy, microinteractions, smooth transitions, scroll effects, parallax, entrance anim, page transitions
+**Keywords:** Bold, energetic, playful, block layout, geometric shapes, high color contrast, duotone, modern, energetic
 
-**Best For:** Portfolio sites, storytelling platforms, interactive experiences, entertainment apps, creative, SaaS
+**Best For:** Startups, creative agencies, gaming, social media, youth-focused, entertainment, consumer
 
-**Key Effects:** Scroll anim (Intersection Observer), hover (300-400ms), entrance, parallax (3-5 layers), page transitions
+**Key Effects:** Large sections (48px+ gaps), animated patterns, bold hover (color shift), scroll-snap, large type (32px+), 200-300ms
 
 ### Page Pattern
 
@@ -178,9 +178,8 @@
 
 ## Anti-Patterns (Do NOT Use)
 
-- ❌ Static design
-- ❌ No video
-- ❌ Poor mobile
+- ❌ Flat design without depth
+- ❌ Text-heavy pages
 
 ### Additional Forbidden Patterns
 

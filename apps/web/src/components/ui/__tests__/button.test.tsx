@@ -11,7 +11,7 @@ describe("Button", () => {
   it("applies variant classes", () => {
     render(<Button variant="accent">Accent</Button>);
     const btn = screen.getByRole("button");
-    expect(btn.className).toContain("bg-emerald-600");
+    expect(btn.className).toContain("bg-blue-600");
   });
 
   it("applies size classes", () => {
