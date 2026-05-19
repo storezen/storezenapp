@@ -275,27 +275,18 @@ export async function findProductById(id: string) {
 }
 
 export async function createProduct(data: typeof productsTable.$inferInsert) {
-  const cols = [
-    "id", "store_id", "name", "slug", "description",
-    "price", "sale_price", "cost_price", "stock", "low_stock_threshold",
-    "images", "variants", "urdu_description", "tiktok_caption", "whatsapp_text",
-    "meta_title", "meta_desc", "category", "tags",
-    "is_active", "is_featured", "is_draft", "vendor", "product_type",
-    "sku", "barcode", "track_inventory", "sort_order", "publish_at",
-  ];
-  const vals: any[] = [
-    data.id, data.storeId, data.name, data.slug, data.description,
-    data.price, data.salePrice, data.costPrice, data.stock, data.lowStockThreshold,
-    JSON.stringify(data.images ?? []), JSON.stringify(data.variants ?? []),
-    data.urduDescription, data.tiktokCaption, data.whatsappText,
-    data.metaTitle, data.metaDesc, data.category, JSON.stringify(data.tags ?? []),
-    data.isActive, data.isFeatured, data.isDraft, data.vendor, data.productType,
-    data.sku, data.barcode, data.trackInventory, data.sortOrder, data.publishAt,
-  ];
-  const placeholders = vals.map((_, i) => `$${i + 1}`).join(", ");
-  const quoted = cols.map((c) => `"${c}"`).join(", ");
+  const cols: string[] = [];
+  const vals: any[] = [];
+  const pads: string[] = [];
+  let i = 0;
+  for (const [k, v] of Object.entries(data)) {
+    if (v === undefined) continue;
+    cols.push(`"${k}"`);
+    vals.push(v);
+    pads.push(`$${++i}`);
+  }
   const raw = await pool.query(
-    `INSERT INTO "products" (${quoted}) VALUES (${placeholders}) RETURNING *`,
+    `INSERT INTO "products" (${cols.join(", ")}) VALUES (${pads.join(", ")}) RETURNING *`,
     vals,
   );
   return raw.rows?.[0] as typeof productsTable.$inferSelect;

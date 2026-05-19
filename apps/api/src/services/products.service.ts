@@ -153,8 +153,8 @@ export async function createStoreProduct(
     sku: data.sku?.trim() ? data.sku.trim() : null,
     barcode: data.barcode?.trim() ? data.barcode.trim() : null,
     trackInventory: data.trackInventory ?? true,
-    sortOrder: data.sortOrder ?? null,
-    publishAt: data.publishAt ? new Date(data.publishAt) : null,
+    sortOrder: data.sortOrder ?? undefined,
+    publishAt: data.publishAt ? new Date(data.publishAt) : undefined,
   });
   if (row && data.collectionIds?.length) {
     const unique = [...new Set(data.collectionIds)];
