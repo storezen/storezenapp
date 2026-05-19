@@ -116,4 +116,13 @@ router.get("/health/fix", async (_req, res) => {
   res.json({ ok: true, results });
 });
 
+router.get("/health/test-ff", async (_req, res) => {
+  try {
+    const result = await db.execute(sql`SELECT count(*)::int as cnt FROM feature_flags`);
+    res.json({ count: result.rows?.[0]?.cnt ?? 0 });
+  } catch (e: any) {
+    res.json({ error: e?.cause?.message ?? e?.message ?? "unknown" });
+  }
+});
+
 export default router;
