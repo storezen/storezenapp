@@ -14,6 +14,12 @@ import {
   bulkUpdateStorePlans,
   getRecentAuditLogs,
 } from "../services/admin.service";
+import {
+  getFeatureFlagsService,
+  createFeatureFlagService,
+  updateFeatureFlagService,
+  deleteFeatureFlagService,
+} from "../services/feature-flags.service";
 import { listLowStockProducts, listOutOfStockProducts, listTopProductsByStock, listAllProductsAdmin } from "../repositories/products.repository";
 import {
   adminStoresQuerySchema,
@@ -252,5 +258,58 @@ export async function getAuditLogsController(_req: Request, res: Response) {
   } catch (err) {
     logger.error({ err }, "Failed to fetch audit logs");
     return res.status(500).json({ error: "Failed to fetch audit logs" });
+  }
+}
+
+export async function listFeatureFlagsController(_req: Request, res: Response) {
+  try {
+    const flags = await getFeatureFlagsService();
+    return res.json({ flags });
+  } catch (err) {
+    logger.error({ err }, "Failed to list feature flags");
+    return res.status(500).json({ error: "Failed to list feature flags" });
+  }
+}
+
+export async function createFeatureFlagController(req: Request, res: Response) {
+  try {
+    const { key, name, description, enabled, category, rolloutPercent } = req.body;
+    if (!key || !name) {
+      return res.status(400).json({ error: "key and name are required" });
+    }
+    const flag = await createFeatureFlagService({ key, name, description, enabled, category, rolloutPercent });
+    return res.status(201).json({ flag });
+  } catch (err) {
+    if (err instanceof Error && err.message === "FeatureFlagAlreadyExists") {
+      return res.status(409).json({ error: "Feature flag with this key already exists" });
+    }
+    logger.error({ err }, "Failed to create feature flag");
+    return res.status(500).json({ error: "Failed to create feature flag" });
+  }
+}
+
+export async function updateFeatureFlagController(req: Request, res: Response) {
+  try {
+    const id = one(req.params.id);
+    const { name, description, enabled, category, rolloutPercent } = req.body;
+    const flag = await updateFeatureFlagService(id, { name, description, enabled, category, rolloutPercent });
+    if (!flag) {
+      return res.status(404).json({ error: "Feature flag not found" });
+    }
+    return res.json({ flag });
+  } catch (err) {
+    logger.error({ err }, "Failed to update feature flag");
+    return res.status(500).json({ error: "Failed to update feature flag" });
+  }
+}
+
+export async function deleteFeatureFlagController(req: Request, res: Response) {
+  try {
+    const id = one(req.params.id);
+    await deleteFeatureFlagService(id);
+    return res.status(204).send();
+  } catch (err) {
+    logger.error({ err }, "Failed to delete feature flag");
+    return res.status(500).json({ error: "Failed to delete feature flag" });
   }
 }

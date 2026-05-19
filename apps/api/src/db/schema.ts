@@ -62,6 +62,7 @@ export const storesTable = pgTable("stores", {
   whatsappInstance: varchar("whatsapp_instance", { length: 255 }),
   deliverySettings: jsonb("delivery_settings").default(sql`'{}'::jsonb`),
   paymentMethods: jsonb("payment_methods").default(sql`'{}'::jsonb`),
+  notificationSettings: jsonb("notification_settings").default(sql`'{"orderNotifications":true,"whatsappUpdates":true,"lowStockAlerts":true}'::jsonb`),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
@@ -755,6 +756,56 @@ export const cmsMediaTable = pgTable(
 );
 
 
+
+// ── Feature Flags ──────────────────────────────────────────────────────────────
+export const featureFlagsTable = pgTable("feature_flags", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: varchar("key", { length: 100 }).unique().notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  enabled: boolean("enabled").default(false).notNull(),
+  category: varchar("category", { length: 20 }).default("general").notNull(),
+  rolloutPercent: integer("rollout_percent").default(0).notNull(),
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+// ── Media ─────────────────────────────────────────────────────────────────────
+export const mediaTable = pgTable("media", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: uuid("store_id")
+    .notNull()
+    .references(() => storesTable.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  url: varchar("url", { length: 1024 }).notNull(),
+  publicId: varchar("public_id", { length: 500 }),
+  filename: varchar("filename", { length: 255 }).notNull(),
+  originalName: varchar("original_name", { length: 255 }).notNull(),
+  mimeType: varchar("mime_type", { length: 100 }).notNull(),
+  size: integer("size").notNull().default(0),
+  width: integer("width"),
+  height: integer("height"),
+  folder: varchar("folder", { length: 255 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+// ── Webhook Events (for idempotency) ─────────────────────────────────────────
+export const webhookEventsTable = pgTable("webhook_events", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  provider: varchar("provider", { length: 20 }).notNull(),
+  eventId: varchar("event_id", { length: 255 }).notNull(),
+  eventType: varchar("event_type", { length: 100 }).notNull(),
+  payload: jsonb("payload").default(sql`'{}'::jsonb`),
+  status: varchar("status", { length: 20 }).default("processed"),
+  processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow(),
+  retryCount: integer("retry_count").default(0),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+},
+(t) => [uniqueIndex("webhook_event_uniq").on(t.provider, t.eventId)]);
 
 // Store Users - RBAC (Multi-tenant user access)
 export const storeUsersTable = pgTable("store_users", {

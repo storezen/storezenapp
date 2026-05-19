@@ -9,6 +9,12 @@ export type GeneratedProductContent = {
   meta_desc: string;
 };
 
+type ProductBulkItem = {
+  name: string;
+  category: string;
+  features?: string[];
+};
+
 function extractJson(raw: string) {
   const trimmed = raw.trim();
   const fenced = trimmed.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
@@ -55,4 +61,36 @@ Return ONLY valid JSON (no markdown):
   } catch {
     throw new Error("Failed to parse Gemini JSON response");
   }
+}
+
+export async function generateProductContentBulk(
+  items: ProductBulkItem[],
+): Promise<Array<{ index: number; name: string; content?: GeneratedProductContent; error?: string }>> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is required");
+
+  const client = new GoogleGenerativeAI(apiKey);
+  const model = client.getGenerativeModel({ model: "gemini-2.0-flash" });
+
+  const results = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    try {
+      const prompt = `Pakistani ecommerce copywriter.
+Product: ${item.name}, Category: ${item.category}, Features: ${(item.features ?? []).join(", ")}
+Return ONLY valid JSON (no markdown):
+{description, urdu_description, tiktok_caption, whatsapp_text, meta_title, meta_desc}`;
+      const result = await model.generateContent(prompt);
+      const text = result.response.text();
+      if (!text) {
+        results.push({ index: i, name: item.name, error: "Empty Gemini response" });
+        continue;
+      }
+      const parsed = JSON.parse(extractJson(text)) as Record<string, unknown>;
+      results.push({ index: i, name: item.name, content: sanitize(parsed) });
+    } catch (err) {
+      results.push({ index: i, name: item.name, error: err instanceof Error ? err.message : "Generation failed" });
+    }
+  }
+  return results;
 }

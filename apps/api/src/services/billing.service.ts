@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { db, plansTable, subscriptionsTable, invoicesTable, usersTable } from "../db";
+import { db, plansTable, subscriptionsTable, invoicesTable, usersTable, webhookEventsTable } from "../db";
 import { logger } from "../lib/logger";
 
 const stripeSecret = process.env.STRIPE_SECRET_KEY;
@@ -222,6 +222,19 @@ export async function handleStripeWebhook(body: string | Buffer, signature: stri
   const stripe = getStripe();
   const event = stripe.webhooks.constructEvent(body, signature, WEBHOOK_SECRET);
 
+  // Idempotency check — skip if already processed
+  const eventId = event.id;
+  const [existing] = await db
+    .select()
+    .from(webhookEventsTable)
+    .where(and(eq(webhookEventsTable.provider, "stripe"), eq(webhookEventsTable.eventId, eventId)))
+    .limit(1);
+
+  if (existing) {
+    logger.info({ eventId, type: event.type }, "[Stripe] Webhook already processed, skipping");
+    return { received: true, skipped: true };
+  }
+
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
@@ -249,6 +262,16 @@ export async function handleStripeWebhook(body: string | Buffer, signature: stri
       break;
     }
   }
+
+  // Mark as processed
+  await db.insert(webhookEventsTable).values({
+    provider: "stripe",
+    eventId: event.id,
+    eventType: event.type,
+    payload: event.data.object as Record<string, unknown>,
+    status: "processed",
+    processedAt: new Date(),
+  });
 
   return { received: true };
 }

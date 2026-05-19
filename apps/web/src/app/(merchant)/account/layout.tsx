@@ -27,6 +27,9 @@ import {
   Sparkles,
   Sun,
   Moon,
+  Percent,
+  Boxes,
+  Star,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
@@ -46,6 +49,8 @@ const navGroups: { title?: string; items: NavItem[] }[] = [
       { href: "/account", label: "Dashboard", icon: LayoutDashboard, exact: true },
       { href: "/account/orders", label: "Orders", icon: ShoppingCart },
       { href: "/account/products", label: "Products", icon: Package },
+      { href: "/account/inventory", label: "Inventory", icon: Boxes },
+      { href: "/account/reviews", label: "Reviews", icon: Star },
       { href: "/account/customers", label: "Customers", icon: Users },
     ],
   },
@@ -64,10 +69,18 @@ const navGroups: { title?: string; items: NavItem[] }[] = [
     ],
   },
   {
+    title: "Marketing",
+    items: [
+      { href: "/account/discounts", label: "Discounts", icon: Percent },
+      { href: "/account/campaigns", label: "Campaigns", icon: Zap },
+    ],
+  },
+  {
     title: "Settings",
     items: [
       { href: "/account/team", label: "Team", icon: Users },
       { href: "/account/developers", label: "Developers", icon: Code2 },
+      { href: "/account/media", label: "Media", icon: Zap },
       { href: "/account/billing", label: "Billing", icon: CreditCard },
       { href: "/account/settings", label: "Settings", icon: Settings },
     ],

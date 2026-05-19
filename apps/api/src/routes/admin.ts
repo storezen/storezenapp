@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../middlewares/authenticate";
 import {
   getAdminStatsController,
+  getAuditLogsController,
   getPlatformSettingsController,
   listStoresController,
   listUsersController,
@@ -11,6 +12,10 @@ import {
   updatePlatformSettingsController,
   updateStorePlanController,
   updateUserPlanController,
+  listFeatureFlagsController,
+  createFeatureFlagController,
+  updateFeatureFlagController,
+  deleteFeatureFlagController,
 } from "../controllers/admin.controller";
 
 const router = Router();
@@ -27,6 +32,11 @@ router.put("/admin/users/:id/plan", updateUserPlanController);
 router.get("/admin/products", listAllProductsController);
 router.get("/admin/settings", getPlatformSettingsController);
 router.put("/admin/settings", updatePlatformSettingsController);
+router.get("/admin/logs", getAuditLogsController);
+router.get("/admin/feature-flags", listFeatureFlagsController);
+router.post("/admin/feature-flags", createFeatureFlagController);
+router.patch("/admin/feature-flags/:id", updateFeatureFlagController);
+router.delete("/admin/feature-flags/:id", deleteFeatureFlagController);
 
 export default router;
 

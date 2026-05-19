@@ -10,7 +10,10 @@
 - **Test**: `pnpm --filter web test` — runs 17+ unit tests across Button, Badge, Skeleton, TagInput (vitest + React Testing Library + jsdom)
 - **Database diagnostics**: `GET /api/health/db` — shows tables, columns, migrations, admin status
 - **Admin recovery**: `POST /api/auth/admin/ensure` — re-runs `ensureAdminUser()` (safe, idempotent)
-- **Deploy**: `curl -X POST https://api.render.com/deploy/srv-d850bi3tqb8s73flv2tg?key=Aee4xz0clBQ` (API) or `curl -X POST https://api.render.com/deploy/srv-d850lmrrjlhs73diop50?key=oYoRp6nMx6I` (Web)
+- **Deploy API**: `curl -s -X POST "https://api.render.com/deploy/srv-d850bi3tqb8s73flv2tg?key=Aee4xz0clBQ"` (API)
+- **Deploy Web**: `curl -s -X POST "https://api.render.com/deploy/srv-d850lmrrjlhs73diop50?key=oYoRp6nMx6I"` (Web)
+- **API deploy hook key**: `Aee4xz0clBQ` (Render API key for deploy hooks)
+- **Web deploy hook key**: `oYoRp6nMx6I`
 
 ## Auth & Role Flow
 - **Admin login**: `POST /auth/admin/login` → `setTokens(res.token, res.refreshToken)` (localStorage) + `setCookie("admin_token", res.token)` (for middleware)
