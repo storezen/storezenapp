@@ -143,11 +143,11 @@ export async function getOrderStats(storeId: string) {
 
 export async function findProductsByIds(storeId: string, ids: string[]) {
   if (ids.length === 0) return [];
-  const rows = await db
-    .select()
-    .from(productsTable)
-    .where(and(eq(productsTable.storeId, storeId), inArray(productsTable.id, ids)));
-  return rows;
+  const raw = await pool.query(
+    `SELECT * FROM "products" WHERE "store_id" = $1 AND "id" = ANY($2)`,
+    [storeId, ids],
+  );
+  return raw.rows;
 }
 
 export async function reduceProductStock(productId: string, qty: number) {
