@@ -54,7 +54,6 @@ router.use("/admin", authenticate, requirePlatformAdmin(), adminRouter);
 // ============================================
 // PUBLIC ROUTES - No auth required
 // ============================================
-router.get("/stores/:slug", cacheControl(300), getStoreBySlugController);
 router.get("/products/public", cacheControl(120), getPublicProductsController);
 router.post("/orders", noCache, orderLimiter, resolveTenant, (req: any, res: any, next: any) => {
   if (!req.tenant) return res.status(400).json({ error: "TENANT_REQUIRED" });
@@ -83,6 +82,9 @@ router.use(authenticate);
 
 // Store management (includes /stores/my, /stores/my/theme, /stores/my/pages, etc.)
 router.use("/stores", storesRouter);
+
+// Public store by slug — MUST come after storesRouter so /stores/my etc. match first
+router.get("/stores/:slug", cacheControl(300), getStoreBySlugController);
 
 // Products, Collections, Orders, Coupons
 router.use("/products", productsRouter);
