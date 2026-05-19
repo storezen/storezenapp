@@ -11,6 +11,17 @@ type OrderFilters = {
 
 const DEFAULT_PAGE_SIZE = 20;
 
+const ORDER_COL_MAP: Record<string, string> = {
+  id: "id", storeId: "store_id", customerName: "customer_name", customerPhone: "customer_phone",
+  customerEmail: "customer_email", customerCity: "customer_city", customerAddress: "customer_address",
+  subtotal: "subtotal", deliveryFee: "delivery_fee", discount: "discount", total: "total",
+  paymentMethod: "payment_method", paymentStatus: "payment_status", orderStatus: "order_status",
+  couponCode: "coupon_code", refCode: "ref_code", notes: "notes", items: "items",
+  isPaid: "is_paid", trackingNumber: "tracking_number", courierName: "courier_name",
+  courierStatus: "courier_status", courierRaw: "courier_raw",
+  createdAt: "created_at", updatedAt: "updated_at",
+};
+
 export async function createOrder(data: typeof ordersTable.$inferInsert) {
   const cols: string[] = [];
   const placeholders: string[] = [];
@@ -18,8 +29,9 @@ export async function createOrder(data: typeof ordersTable.$inferInsert) {
   let i = 0;
   for (const [key, v] of Object.entries(data)) {
     if (v === undefined) continue;
+    const col = ORDER_COL_MAP[key] ?? key;
     i++;
-    cols.push(`"${key}"`);
+    cols.push(`"${col}"`);
     placeholders.push(`$${i}`);
     vals.push(typeof v === "object" && !(v instanceof Date) ? JSON.stringify(v) : v);
   }
