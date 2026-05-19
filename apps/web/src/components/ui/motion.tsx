@@ -314,6 +314,7 @@ export function ParallaxSection({
   speed?: number;
 }) {
   const [reducedMotion, setReducedMotion] = useState(false);
+  const speedVal = useTransform(speed);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -330,7 +331,7 @@ export function ParallaxSection({
   return (
     <motion.div
       className={className}
-      style={{ y: useTransform(speed) }}
+      style={{ y: speedVal }}
     >
       {children}
     </motion.div>

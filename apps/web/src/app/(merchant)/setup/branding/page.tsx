@@ -81,6 +81,7 @@ export default function BrandingPage() {
                 }}
               />
             ) : (
+              // eslint-disable-next-line jsx-a11y/alt-text
               <Image className="h-5 w-5 text-zinc-300" />
             )}
           </div>
