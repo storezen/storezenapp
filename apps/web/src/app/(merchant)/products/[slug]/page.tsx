@@ -181,14 +181,14 @@ export default function ProductDetailPage() {
         <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-6 lg:p-8">
           <div className="grid gap-8 lg:grid-cols-2 lg:gap-12 lg:items-start">
             {/* Gallery */}
-            <div className="lg:sticky lg:top-4">
+            <div className="lg:sticky lg:top-4 lg:self-start">
               <div className="rounded-2xl border border-zinc-200/80 bg-white overflow-hidden">
                 <ProductImageGallery images={images} alt={product.name} />
               </div>
             </div>
 
             {/* Info */}
-            <div className="p-0 lg:pt-0">
+            <div className="lg:sticky lg:top-4 lg:self-start lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto p-0 lg:pt-0">
               <ProductInfo
                 product={product}
                 variantList={variantList}

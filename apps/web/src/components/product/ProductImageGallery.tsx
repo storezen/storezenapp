@@ -202,16 +202,16 @@ export function ProductImageGallery({ images, alt, className }: Props) {
           )}
         </div>
 
-        {/* Thumbnails (desktop only) */}
+        {/* Thumbnails */}
         {imgs.length > 1 && (
-          <div className="hidden gap-2 overflow-x-auto pb-1 lg:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {imgs.map((src, i) => (
               <button
                 key={`${src}-thumb`}
                 type="button"
                 onClick={() => setActive(i)}
                 className={cn(
-                  "h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border-2 transition-all",
+                  "h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition-all sm:h-[72px] sm:w-[72px] sm:rounded-xl",
                   i === active
                     ? "border-zinc-900 ring-2 ring-zinc-900 ring-offset-1"
                     : "border-zinc-200 hover:border-zinc-300",

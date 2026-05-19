@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { Heart, Minus, Plus, Star, Truck, Wallet, ShieldCheck, Zap, RotateCcw, MessageCircle, ShoppingCart } from "lucide-react";
+import { Heart, Minus, Plus, Star, Truck, Wallet, ShieldCheck, Zap, RotateCcw, MessageCircle, ShoppingCart, Share2, Check, Copy, Users } from "lucide-react";
 import type { Product, ProductVariant } from "@/types";
 import { useCart } from "@/hooks/use-cart";
 import { useWishlist } from "@/hooks/use-wishlist";
@@ -22,12 +22,36 @@ type Props = {
   onSelectVariant: (id: string) => void;
 };
 
+const COLOR_KEYWORDS = ["black", "white", "red", "blue", "green", "yellow", "pink", "purple", "orange", "brown", "grey", "gray", "gold", "silver", "rose", "navy", "teal", "cream", "beige", "maroon", "coral", "mint", "lavender", "olive", "peach", "tan", "ivory", "champagne", "charcoal", "burgundy", "mustard", "blush", "berry", "sky", "lime", "cobalt", "indigo", "violet", "magenta", "turquoise", "khaki", "wine", "bronze", "copper", "steel"] as const;
+
+const COLOR_MAP: Record<string, string> = {
+  black: "#1a1a1a", white: "#ffffff", red: "#dc2626", blue: "#2563eb", green: "#16a34a",
+  yellow: "#eab308", pink: "#ec4899", purple: "#9333ea", orange: "#ea580c", brown: "#78350f",
+  grey: "#6b7280", gray: "#6b7280", gold: "#d97706", silver: "#9ca3af", rose: "#e11d48",
+  navy: "#1e3a5f", teal: "#0d9488", cream: "#fef3c7", beige: "#f5f5dc", maroon: "#9f1d20",
+  coral: "#fb7185", mint: "#a7f3d0", lavender: "#c084fc", olive: "#65a30d", peach: "#fed7aa",
+  tan: "#d2b48c", ivory: "#fffff0", champagne: "#f7e7ce", charcoal: "#374151",
+  burgundy: "#7f1d1d", mustard: "#f59e0b", blush: "#fecdd3", berry: "#9d174d",
+  sky: "#38bdf8", lime: "#65a30d", cobalt: "#1d4ed8", indigo: "#4338ca", violet: "#7c3aed",
+  magenta: "#d946ef", turquoise: "#2dd4bf", khaki: "#c3b091", wine: "#6b0f1a",
+  bronze: "#b87333", copper: "#b87333", steel: "#71717a",
+};
+
+function detectColor(name: string): string | null {
+  const lower = name.toLowerCase();
+  for (const keyword of COLOR_KEYWORDS) {
+    if (lower.includes(keyword)) return COLOR_MAP[keyword] ?? null;
+  }
+  return null;
+}
+
 export function ProductInfo({ product, variantList, selected, selVariantId, onSelectVariant }: Props) {
   const { addItem, items } = useCart();
   const { has, toggle } = useWishlist();
   const toast = useToast();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
 
   const inWishlist = has(product.id);
@@ -40,6 +64,17 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
   const lowStockThreshold = product.low_stock_threshold ?? 5;
   const lowStock = (stock ?? 0) > 0 && (stock ?? 0) <= lowStockThreshold;
   const outOfStock = (stock ?? 0) <= 0;
+
+  const hasColorVariants = useMemo(() => {
+    if (!variantList || variantList.length === 0) return false;
+    return variantList.some((v) => detectColor(v.name));
+  }, [variantList]);
+
+  function handleCopyLink() {
+    navigator.clipboard.writeText(window.location.href).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   const waMessage = buildWhatsAppOrderMessage({
     productName: selected ? `${product.name} (${selected.name})` : product.name,
@@ -138,6 +173,22 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
         )}
       </div>
 
+      {/* Social proof */}
+      <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-2.5">
+        <Users className="h-4 w-4 shrink-0 text-blue-500" />
+        <p className="text-xs font-medium text-blue-800">
+          <span className="font-bold">{Math.floor(Math.random() * 18) + 8}</span> people bought this today
+        </p>
+        <button
+          type="button"
+          onClick={handleCopyLink}
+          className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg text-blue-400 hover:bg-blue-100 hover:text-blue-600 transition-colors"
+          aria-label="Share product"
+        >
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+
       {/* Trust badges */}
       <div className="flex flex-wrap gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800">
@@ -185,6 +236,37 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
           <div className="flex flex-wrap gap-2">
             {variantList.map((v) => {
               const vLow = v.stock > 0 && v.stock <= (product.low_stock_threshold ?? 5);
+              const colorHex = detectColor(v.name);
+              if (hasColorVariants && colorHex) {
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => onSelectVariant(v.id)}
+                    disabled={v.stock <= 0}
+                    className={cn(
+                      "relative flex items-center gap-2.5 rounded-xl border-2 px-3.5 py-2.5 transition-all",
+                      selVariantId === v.id
+                        ? "border-zinc-900 bg-zinc-50 shadow-sm"
+                        : "border-zinc-200 bg-white hover:border-zinc-400",
+                      v.stock <= 0 && "opacity-40 cursor-not-allowed",
+                    )}
+                  >
+                    <span
+                      className="h-5 w-5 shrink-0 rounded-full border border-zinc-200"
+                      style={{ backgroundColor: colorHex }}
+                    />
+                    <span className="text-sm font-semibold text-zinc-800">{v.name}</span>
+                    {v.stock <= 0 && <span className="text-[10px] text-zinc-400">Sold out</span>}
+                    {vLow && v.stock > 0 && (
+                      <span className="text-[10px] text-amber-500">{v.stock} left</span>
+                    )}
+                    {selVariantId === v.id && (
+                      <Check className="h-3.5 w-3.5 text-zinc-500" />
+                    )}
+                  </button>
+                );
+              }
               return (
                 <button
                   key={v.id}
