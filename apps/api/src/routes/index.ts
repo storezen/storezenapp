@@ -77,14 +77,14 @@ router.use("/events", publicEventsRouter);
 router.use(noCache);
 router.use(resolveTenant);
 
-// All tenant routes require authentication
-router.use(authenticate);
-
-// Store management (includes /stores/my, /stores/my/theme, /stores/my/pages, etc.)
+// Store management — sub-router handles per-route auth
 router.use("/stores", storesRouter);
 
-// Public store by slug — MUST come after storesRouter so /stores/my etc. match first
+// Public store by slug — no auth, after storesRouter so /stores/my etc. match first
 router.get("/stores/:slug", cacheControl(300), getStoreBySlugController);
+
+// All tenant routes require authentication
+router.use(authenticate);
 
 // Products, Collections, Orders, Coupons
 router.use("/products", productsRouter);
