@@ -270,8 +270,8 @@ export async function listStoreProductsPaginated(params: {
 }
 
 export async function findProductById(id: string) {
-  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, id)).limit(1);
-  return product ?? null;
+  const raw = await pool.query(`SELECT * FROM "products" WHERE "id" = $1 LIMIT 1`, [id]);
+  return (raw.rows?.[0] ?? null) as typeof productsTable.$inferSelect | null;
 }
 
 const productColMap: Record<string, string> = {
@@ -329,43 +329,41 @@ export async function createProduct(data: typeof productsTable.$inferInsert) {
   return raw.rows?.[0] as typeof productsTable.$inferSelect;
 }
 
+const PRODUCT_SET_MAP: [string, string][] = [
+  ["name", "name"], ["slug", "slug"], ["description", "description"],
+  ["price", "price"], ["salePrice", "sale_price"], ["costPrice", "cost_price"],
+  ["stock", "stock"], ["lowStockThreshold", "low_stock_threshold"],
+  ["images", "images"], ["variants", "variants"], ["category", "category"],
+  ["tags", "tags"], ["isActive", "is_active"], ["isFeatured", "is_featured"],
+  ["isDraft", "is_draft"], ["vendor", "vendor"], ["sku", "sku"],
+  ["barcode", "barcode"], ["trackInventory", "track_inventory"],
+  ["sortOrder", "sort_order"], ["publishAt", "publish_at"],
+  ["urduDescription", "urdu_description"], ["tiktokCaption", "tiktok_caption"],
+  ["whatsappText", "whatsapp_text"], ["metaTitle", "meta_title"], ["metaDesc", "meta_desc"],
+];
+
 export async function updateProduct(id: string, data: Partial<typeof productsTable.$inferInsert>) {
-  const pairs: any[] = [];
-  if (data.name !== undefined) pairs.push(sql`"name" = ${data.name}`);
-  if (data.slug !== undefined) pairs.push(sql`"slug" = ${data.slug}`);
-  if (data.description !== undefined) pairs.push(sql`"description" = ${data.description}`);
-  if (data.price !== undefined) pairs.push(sql`"price" = ${data.price}`);
-  if (data.salePrice !== undefined) pairs.push(sql`"sale_price" = ${data.salePrice}`);
-  if (data.costPrice !== undefined) pairs.push(sql`"cost_price" = ${data.costPrice}`);
-  if (data.stock !== undefined) pairs.push(sql`"stock" = ${data.stock}`);
-  if (data.lowStockThreshold !== undefined) pairs.push(sql`"low_stock_threshold" = ${data.lowStockThreshold}`);
-  if (data.images !== undefined) pairs.push(sql`"images" = CAST(${JSON.stringify(data.images)} AS jsonb)`);
-  if (data.variants !== undefined) pairs.push(sql`"variants" = CAST(${JSON.stringify(data.variants)} AS jsonb)`);
-  if (data.category !== undefined) pairs.push(sql`"category" = ${data.category}`);
-  if (data.tags !== undefined) pairs.push(sql`"tags" = CAST(${JSON.stringify(data.tags)} AS jsonb)`);
-  if (data.isActive !== undefined) pairs.push(sql`"is_active" = ${data.isActive}`);
-  if (data.isFeatured !== undefined) pairs.push(sql`"is_featured" = ${data.isFeatured}`);
-  if (data.isDraft !== undefined) pairs.push(sql`"is_draft" = ${data.isDraft}`);
-  if (data.vendor !== undefined) pairs.push(sql`"vendor" = ${data.vendor}`);
-  if (data.sku !== undefined) pairs.push(sql`"sku" = ${data.sku}`);
-  if (data.barcode !== undefined) pairs.push(sql`"barcode" = ${data.barcode}`);
-  if (data.trackInventory !== undefined) pairs.push(sql`"track_inventory" = ${data.trackInventory}`);
-  if (data.sortOrder !== undefined) pairs.push(sql`"sort_order" = ${data.sortOrder}`);
-  if (data.publishAt !== undefined) pairs.push(sql`"publish_at" = ${data.publishAt}`);
-  if (data.urduDescription !== undefined) pairs.push(sql`"urdu_description" = ${data.urduDescription}`);
-  if (data.tiktokCaption !== undefined) pairs.push(sql`"tiktok_caption" = ${data.tiktokCaption}`);
-  if (data.whatsappText !== undefined) pairs.push(sql`"whatsapp_text" = ${data.whatsappText}`);
-  if (data.metaTitle !== undefined) pairs.push(sql`"meta_title" = ${data.metaTitle}`);
-  if (data.metaDesc !== undefined) pairs.push(sql`"meta_desc" = ${data.metaDesc}`);
-  pairs.push(sql`"created_at" = COALESCE("created_at", now())`);
-  const raw = await db.execute(sql`
-    UPDATE "products" SET ${sql.join(pairs, sql`, `)} WHERE "id" = ${id} RETURNING *
-  `);
+  const sets: string[] = [];
+  const vals: any[] = [];
+  let i = 0;
+  for (const [key, col] of PRODUCT_SET_MAP) {
+    const v = (data as any)[key];
+    if (v === undefined) continue;
+    const val = jsonbCols.has(key) && typeof v === "object" ? JSON.stringify(v) : v;
+    sets.push(`"${col}" = $${++i}`);
+    vals.push(val);
+  }
+  if (sets.length === 0) return null;
+  vals.push(id);
+  const raw = await pool.query(
+    `UPDATE "products" SET ${sets.join(", ")} WHERE "id" = $${i + 1} RETURNING *`,
+    vals,
+  );
   return (raw.rows?.[0] ?? null) as typeof productsTable.$inferSelect | null;
 }
 
 export async function deleteProduct(id: string) {
-  const raw = await db.execute(sql`DELETE FROM "products" WHERE "id" = ${id} RETURNING *`);
+  const raw = await pool.query(`DELETE FROM "products" WHERE "id" = $1 RETURNING *`, [id]);
   return (raw.rows?.[0] ?? null) as typeof productsTable.$inferSelect | null;
 }
 
