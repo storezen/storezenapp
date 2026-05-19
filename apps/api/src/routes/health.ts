@@ -128,15 +128,14 @@ router.get("/health/test-ff", async (_req, res) => {
 
 router.get("/health/db-test", async (_req, res) => {
   try {
-    const pid = "56c928e1-3c5f-4e6b-b281-8a1e67e5492b";
-    const sid = "7b287a08-8da0-4b59-a3be-ca7dfe17ea1b";
-    const r1 = await pool.query(`SELECT id, name, store_id FROM "products" WHERE "id" = $1 AND "store_id" = $2`, [pid, sid]);
-    const r2 = await db.select().from(productsTable).where(and(eq(productsTable.id, pid), eq(productsTable.storeId, sid)));
-    const r3 = await pool.query(`SELECT id, name FROM "products" WHERE "id" = $1`, [pid]);
+    const rAll = await pool.query(`SELECT count(*)::int as cnt FROM "products"`);
+    const rId = await pool.query(`SELECT id, name FROM "products" WHERE "id" = $1`, ["56c928e1-3c5f-4e6b-b281-8a1e67e5492b"]);
+    const rAllDb = await db.select({ count: sql<number>`count(*)::int` }).from(productsTable);
     res.json({
-      pool_with_store: r1.rows,
-      drizzle: r2,
-      pool_no_store: r3.rows,
+      pool_count: rAll.rows[0]?.cnt ?? 0,
+      pool_id: rId.rows,
+      pool_session: await pool.query(`SELECT current_database(), current_schema, inet_server_addr()`).then((r: any) => r.rows),
+      db_count: rAllDb[0]?.count ?? 0,
     });
   } catch (e: any) {
     res.json({ error: e?.cause?.message ?? e?.message ?? "unknown", stack: e?.stack?.slice(0, 500) });
