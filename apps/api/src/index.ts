@@ -1,6 +1,7 @@
 import app, { httpServer } from "./app";
 import { runMigrations } from "./db/migrate";
 import { seedDatabase, ensureAdminUser } from "./db/seed";
+import { seedFeatureFlags } from "./services/feature-flags.service";
 import { pool } from "./db";
 import { redis } from "./lib/cache";
 import { closeQueueConnection } from "./lib/queue";
@@ -84,6 +85,15 @@ async function start() {
   } catch (err: any) {
     const cause = err?.cause?.message ?? err?.message ?? "";
     logger.warn({ err: cause }, "Admin user check failed - continuing anyway");
+  }
+
+  // Seed default feature flags
+  try {
+    await seedFeatureFlags();
+    logger.info("Default feature flags seeded");
+  } catch (err: any) {
+    const cause = err?.cause?.message ?? err?.message ?? "";
+    logger.warn({ err: cause }, "Feature flag seed failed - continuing anyway");
   }
 
   // Seed demo data only when store count is 0

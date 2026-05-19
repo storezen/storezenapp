@@ -1,6 +1,7 @@
 import {
   listFeatureFlags,
   getFeatureFlagById,
+  getFeatureFlagByKey,
   createFeatureFlag,
   updateFeatureFlag,
   deleteFeatureFlag,
@@ -24,7 +25,7 @@ export async function createFeatureFlagService(data: {
   category?: string;
   rolloutPercent?: number;
 }): Promise<FeatureFlag> {
-  const existing = await getFeatureFlagByIdService(data.key);
+  const existing = await getFeatureFlagByKey(data.key);
   if (existing) {
     throw new Error("FeatureFlagAlreadyExists");
   }
