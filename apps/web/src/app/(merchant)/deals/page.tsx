@@ -8,7 +8,7 @@ import { Tag, Gift, ShoppingCart, ArrowRight, Package } from "lucide-react";
 import { listPublicBundles, type PublicBundle } from "@/services/catalog.service";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useCart } from "@/contexts/cart-context";
+import { useCart } from "@/hooks/use-cart";
 
 const STORE_SLUG = process.env.NEXT_PUBLIC_STORE_SLUG || "demo";
 
@@ -50,7 +50,13 @@ export default function DealsPage() {
 
   function handleAddBundleToCart(bundle: PublicBundle) {
     for (const item of bundle.items) {
-      addItem(item.productId, item.quantity);
+      addItem({
+        product_id: item.productId,
+        name: item.name,
+        price: item.salePrice ?? item.price,
+        qty: item.quantity,
+        image: item.images?.[0] ?? "",
+      });
     }
   }
 

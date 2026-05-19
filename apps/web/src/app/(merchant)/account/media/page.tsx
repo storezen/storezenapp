@@ -137,7 +137,6 @@ export default function MediaPage() {
   }
 
   const totalPages = Math.ceil(total / limit);
-  const isDragging = false;
 
   return (
     <div className="space-y-6">
