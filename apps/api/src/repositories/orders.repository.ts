@@ -1,8 +1,6 @@
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { parseVariantsJson } from "../lib/variants";
-import { db, couponsTable, ordersTable, productsTable } from "../db";
-
-type TxOrDb = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
+import { pool, db, ordersTable, productsTable } from "../db";
 
 type OrderFilters = {
   status?: string;
@@ -13,13 +11,25 @@ type OrderFilters = {
 
 const DEFAULT_PAGE_SIZE = 20;
 
-export async function createOrder(data: typeof ordersTable.$inferInsert, tx?: TxOrDb) {
-  const c = tx ?? db;
-  const [order] = await c.insert(ordersTable).values(data).returning();
-  return order;
+export async function createOrder(data: typeof ordersTable.$inferInsert) {
+  const cols: string[] = [];
+  const placeholders: string[] = [];
+  const vals: any[] = [];
+  let i = 0;
+  for (const [key, v] of Object.entries(data)) {
+    if (v === undefined) continue;
+    i++;
+    cols.push(`"${key}"`);
+    placeholders.push(`$${i}`);
+    vals.push(typeof v === "object" && !(v instanceof Date) ? JSON.stringify(v) : v);
+  }
+  const raw = await pool.query(
+    `INSERT INTO "orders" (${cols.join(", ")}) VALUES (${placeholders.join(", ")}) RETURNING *`,
+    vals,
+  );
+  return raw.rows[0];
 }
 
-// Normalize order status filter to handle both legacy and state machine values
 function normalizeStatusFilter(status: string): string[] {
   const statusMap: Record<string, string[]> = {
     new: ["new", "pending_confirmation"],
@@ -66,15 +76,15 @@ export async function findOrderById(id: string, storeId?: string) {
 }
 
 export async function updateOrderStatus(id: string, status: string, storeId?: string) {
-  const where = storeId
-    ? and(eq(ordersTable.id, id), eq(ordersTable.storeId, storeId))
-    : eq(ordersTable.id, id);
-  const [order] = await db
-    .update(ordersTable)
-    .set({ orderStatus: status })
-    .where(where)
-    .returning();
-  return order ?? null;
+  const cond = storeId
+    ? `WHERE "id" = $1 AND "store_id" = $2`
+    : `WHERE "id" = $1`;
+  const vals = storeId ? [id, storeId] : [id];
+  const raw = await pool.query(
+    `UPDATE "orders" SET "order_status" = $${vals.length + 1} ${cond} RETURNING *`,
+    [...vals, status],
+  );
+  return raw.rows?.[0] ?? null;
 }
 
 export async function trackOrder(orderId?: string, phone?: string) {
@@ -118,54 +128,43 @@ export async function getOrderStats(storeId: string) {
   };
 }
 
-export async function findProductsByIds(storeId: string, ids: string[], tx?: TxOrDb) {
+export async function findProductsByIds(storeId: string, ids: string[]) {
   if (ids.length === 0) return [];
-  const c = tx ?? db;
-  return c
-    .select()
-    .from(productsTable)
-    .where(and(eq(productsTable.storeId, storeId), inArray(productsTable.id, ids)));
+  const raw = await pool.query(
+    `SELECT * FROM "products" WHERE "store_id" = $1 AND "id" = ANY($2::uuid[])`,
+    [storeId, ids],
+  );
+  return raw.rows;
 }
 
-export async function reduceProductStock(productId: string, qty: number, tx?: TxOrDb) {
-  const c = tx ?? db;
-  await c
-    .update(productsTable)
-    .set({ stock: sql`greatest(${productsTable.stock} - ${qty}, 0)` })
-    .where(eq(productsTable.id, productId));
+export async function reduceProductStock(productId: string, qty: number) {
+  await pool.query(`UPDATE "products" SET "stock" = GREATEST("stock" - $1, 0) WHERE "id" = $2`, [qty, productId]);
 }
 
-export async function reduceProductOrVariantStock(productId: string, qty: number, variantId?: string | null, tx?: TxOrDb) {
-  const c = tx ?? db;
-  const [product] = await c.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
+export async function reduceProductOrVariantStock(productId: string, qty: number, variantId?: string | null) {
+  const [product] = await pool.query(`SELECT * FROM "products" WHERE "id" = $1 LIMIT 1`, [productId]).then(r => r.rows);
   if (!product) return;
   const list = parseVariantsJson(product.variants);
   if (variantId && list.length > 0) {
-    const next = list.map((v) =>
+    const next = list.map((v: any) =>
       v.id === variantId ? { ...v, stock: Math.max(0, (v.stock ?? 0) - qty) } : v,
     );
-    await c.update(productsTable).set({ variants: next }).where(eq(productsTable.id, productId));
+    await pool.query(`UPDATE "products" SET "variants" = $1 WHERE "id" = $2`, [JSON.stringify(next), productId]);
     return;
   }
-  await reduceProductStock(productId, qty, c);
+  await reduceProductStock(productId, qty);
 }
 
-export async function findValidCoupon(storeId: string, code: string, tx?: TxOrDb) {
-  const c = tx ?? db;
-  const [coupon] = await c
-    .select()
-    .from(couponsTable)
-    .where(and(eq(couponsTable.storeId, storeId), eq(couponsTable.code, code), eq(couponsTable.isActive, true)))
-    .limit(1);
-  return coupon ?? null;
+export async function findValidCoupon(storeId: string, code: string) {
+  const raw = await pool.query(
+    `SELECT * FROM "coupons" WHERE "store_id" = $1 AND "code" = $2 AND "is_active" = true LIMIT 1`,
+    [storeId, code],
+  );
+  return raw.rows?.[0] ?? null;
 }
 
-export async function incrementCouponUsedCount(couponId: string, tx?: TxOrDb) {
-  const c = tx ?? db;
-  await c
-    .update(couponsTable)
-    .set({ usedCount: sql`${couponsTable.usedCount} + 1` })
-    .where(eq(couponsTable.id, couponId));
+export async function incrementCouponUsedCount(couponId: string) {
+  await pool.query(`UPDATE "coupons" SET "used_count" = "used_count" + 1 WHERE "id" = $1`, [couponId]);
 }
 
 export type CustomerAggregate = {
@@ -200,4 +199,3 @@ export async function getCustomerAggregatesForStore(storeId: string): Promise<Cu
     totalSpent: Number(r.totalSpent ?? 0),
   }));
 }
-

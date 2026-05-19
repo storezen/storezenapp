@@ -7,7 +7,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { ordersTable, orderStatusHistoryTable, conversationStateTable, influencersTable } from "../db/schema";
 import { and, eq, desc } from "drizzle-orm";
 import {
@@ -78,12 +78,9 @@ function getDeliveryFeeByCity(city: string): number {
 export async function placeOrder(data: PlaceOrderInput) {
   if (data.items.length === 0) throw new Error("Order must contain at least one item");
 
-  return db.transaction(async (tx) => {
-    // Fetch products (consistent snapshot within transaction)
     const products = await findProductsByIds(
       data.storeId,
       data.items.map((i) => i.productId),
-      tx,
     );
 
     const productMap = new Map(products.map((p) => [p.id, p]));
@@ -122,7 +119,7 @@ export async function placeOrder(data: PlaceOrderInput) {
 
     let discount = 0;
     if (data.couponCode) {
-      const coupon = await findValidCoupon(data.storeId, data.couponCode, tx);
+      const coupon = await findValidCoupon(data.storeId, data.couponCode);
       if (coupon) {
         const minOrder = Number(coupon.minOrder ?? 0);
         if (subtotal >= minOrder) {
@@ -144,7 +141,7 @@ export async function placeOrder(data: PlaceOrderInput) {
             }
           }
           discount = Math.max(0, Math.min(discount, subtotal));
-          await incrementCouponUsedCount(coupon.id, tx);
+          await incrementCouponUsedCount(coupon.id);
         }
       }
     }
@@ -155,17 +152,9 @@ export async function placeOrder(data: PlaceOrderInput) {
     let influencerRefCode: string | null = null;
     if (data.refCode) {
       const normalized = data.refCode.trim().toUpperCase();
-      const [influencer] = await tx
-        .select()
-        .from(influencersTable)
-        .where(
-          and(
-            eq(influencersTable.storeId, data.storeId),
-            eq(influencersTable.refCode, normalized),
-            eq(influencersTable.isActive, true)
-          )
-        )
-        .limit(1);
+      const [influencer] = await pool
+        .query(`SELECT * FROM "influencers" WHERE "store_id" = $1 AND "ref_code" = $2 AND "is_active" = true LIMIT 1`, [data.storeId, normalized])
+        .then(r => r.rows);
       if (influencer) {
         influencerRefCode = influencer.refCode;
       }
@@ -194,11 +183,11 @@ export async function placeOrder(data: PlaceOrderInput) {
       couponCode: data.couponCode ?? null,
       refCode: influencerRefCode,
       notes: data.notes ?? null,
-    }, tx);
+    });
 
     // Reduce stock (parallelized across pool)
     await Promise.all(data.items.map((item) =>
-      reduceProductOrVariantStock(item.productId, item.quantity, item.variantId, tx),
+      reduceProductOrVariantStock(item.productId, item.quantity, item.variantId),
     ));
 
     // ── Transaction ends here ──
@@ -212,12 +201,10 @@ export async function placeOrder(data: PlaceOrderInput) {
     }
 
     // Create conversation state for WhatsApp confirmation
-    await db.insert(conversationStateTable).values({
-      id: randomUUID(),
-      phone: normalizePhoneDigits(order.customerPhone),
-      orderId: order.id,
-      waitingFor: "order_confirmation",
-    });
+    await pool.query(
+      `INSERT INTO "conversation_state" ("id", "phone", "order_id", "waiting_for") VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), normalizePhoneDigits(order.customerPhone), order.id, "order_confirmation"],
+    );
 
     // Emit order_created event
     emitOrderEvent(
@@ -253,7 +240,6 @@ export async function placeOrder(data: PlaceOrderInput) {
     }
 
     return order;
-  });
 }
 
 // ── Update Order Status (State Machine) ─────────────────────────────────────
@@ -283,22 +269,12 @@ export async function updateStatus(
   const updated = await updateOrderStatus(orderId, targetState, storeId);
   if (!updated) throw new Error("NotFound");
 
-  // Update updatedAt timestamp
-  await db
-    .update(ordersTable)
-    .set({ updatedAt: new Date() })
-    .where(eq(ordersTable.id, orderId));
-
-  // Record status history with actor info
-  await db.insert(orderStatusHistoryTable).values({
-    id: randomUUID(),
-    orderId: updated.id,
-    storeId: updated.storeId,
-    previousStatus: prevStatus,
-    nextStatus: newStatus,
-    changedBy: actor?.id ?? "system",
-    actorType: actor?.type ?? "system",
-  });
+  // Update updatedAt timestamp + record status history
+  await pool.query(`UPDATE "orders" SET "updated_at" = $1 WHERE "id" = $2`, [new Date(), orderId]);
+  await pool.query(
+    `INSERT INTO "order_status_history" ("id", "order_id", "store_id", "previous_status", "next_status", "changed_by", "actor_type") VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [randomUUID(), updated.id, updated.storeId, prevStatus, newStatus, actor?.id ?? "system", actor?.type ?? "system"],
+  );
 
   // Emit status update event with correct event type from state machine
   const eventType = getEventForTransition(currentState, targetState) ?? "order_status_updated";
@@ -313,10 +289,7 @@ export async function updateStatus(
 
   // Handle special transitions
   if (targetState === ORDER_STATES.SHIPPED) {
-    // Clear conversation state when shipped
-    await db
-      .delete(conversationStateTable)
-      .where(eq(conversationStateTable.orderId, orderId));
+    await pool.query(`DELETE FROM "conversation_state" WHERE "order_id" = $1`, [orderId]);
   }
 
   if (targetState === ORDER_STATES.DELIVERED && prevStatus !== "delivered" && updated.refCode) {
@@ -334,13 +307,10 @@ export async function updateStatus(
 
     if (influencer) {
       const commission = (Number(updated.total ?? 0) * Number(influencer.commissionPercent ?? 0)) / 100;
-      await db
-        .update(influencersTable)
-        .set({
-          totalOrders: Number(influencer.totalOrders ?? 0) + 1,
-          totalCommission: String(Number(influencer.totalCommission ?? 0) + commission),
-        })
-        .where(eq(influencersTable.id, influencer.id));
+      await pool.query(
+        `UPDATE "influencers" SET "total_orders" = $1, "total_commission" = $2 WHERE "id" = $3`,
+        [Number(influencer.totalOrders ?? 0) + 1, String(Number(influencer.totalCommission ?? 0) + commission), influencer.id],
+      );
 
       // Log conversion in referral tracking
       convertReferral(orderId, Number(updated.total ?? 0)).catch((err) => logger.error({ err }, "Referral conversion failed"));
@@ -374,7 +344,7 @@ export async function processOrderConfirmationReply(phone: string, body: string)
 
   const order = await findOrderById(state.orderId);
   if (!order) {
-    await db.delete(conversationStateTable).where(eq(conversationStateTable.id, state.id));
+    await pool.query(`DELETE FROM "conversation_state" WHERE "id" = $1`, [state.id]);
     return { ok: true, handled: false };
   }
 
@@ -396,16 +366,14 @@ export async function processOrderConfirmationReply(phone: string, body: string)
   };
 
   if (normalized === "1") {
-    // Customer confirmed
     await updateStatus(order.id, "confirmed", order.storeId);
-    await db.delete(conversationStateTable).where(eq(conversationStateTable.id, state.id));
+    await pool.query(`DELETE FROM "conversation_state" WHERE "id" = $1`, [state.id]);
     return { ok: true, handled: true };
   }
 
   if (normalized === "2") {
-    // Customer cancelled
     await updateStatus(order.id, "cancelled", order.storeId);
-    await db.delete(conversationStateTable).where(eq(conversationStateTable.id, state.id));
+    await pool.query(`DELETE FROM "conversation_state" WHERE "id" = $1`, [state.id]);
     return { ok: true, handled: true };
   }
 
