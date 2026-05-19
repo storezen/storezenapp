@@ -1,54 +1,48 @@
 import { db } from "../db";
-import { featureFlagsTable } from "../db/schema";
-import { eq, asc } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
-export type FeatureFlag = typeof featureFlagsTable.$inferSelect;
-
-export async function listFeatureFlags() {
-  return db
-    .select()
-    .from(featureFlagsTable)
-    .orderBy(asc(featureFlagsTable.category), asc(featureFlagsTable.name));
+export interface FeatureFlag {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  enabled: boolean;
+  category: string | null;
+  rolloutPercent: number | null;
+  metadata: unknown;
+  createdAt: Date | null;
+  updatedAt: Date | null;
 }
 
-export async function getFeatureFlagById(id: string) {
-  const [row] = await db
-    .select()
-    .from(featureFlagsTable)
-    .where(eq(featureFlagsTable.id, id))
-    .limit(1);
-  return row ?? null;
+export async function listFeatureFlags(): Promise<FeatureFlag[]> {
+  const result = await db.execute(sql`SELECT * FROM feature_flags ORDER BY category, name`);
+  return (result.rows ?? []) as FeatureFlag[];
 }
 
-export async function getFeatureFlagByKey(key: string) {
-  const [row] = await db
-    .select()
-    .from(featureFlagsTable)
-    .where(eq(featureFlagsTable.key, key))
-    .limit(1);
-  return row ?? null;
+export async function getFeatureFlagById(id: string): Promise<FeatureFlag | null> {
+  const result = await db.execute(sql`SELECT * FROM feature_flags WHERE id = ${id} LIMIT 1`);
+  return (result.rows?.[0] ?? null) as FeatureFlag | null;
+}
+
+export async function getFeatureFlagByKey(key: string): Promise<FeatureFlag | null> {
+  const result = await db.execute(sql`SELECT * FROM feature_flags WHERE key = ${key} LIMIT 1`);
+  return (result.rows?.[0] ?? null) as FeatureFlag | null;
 }
 
 export async function createFeatureFlag(data: {
   key: string;
   name: string;
-  description?: string;
+  description?: string | null;
   enabled?: boolean;
   category?: string;
   rolloutPercent?: number;
-}) {
-  const [row] = await db
-    .insert(featureFlagsTable)
-    .values({
-      key: data.key,
-      name: data.name,
-      description: data.description ?? null,
-      enabled: data.enabled ?? false,
-      category: data.category ?? "general",
-      rolloutPercent: data.rolloutPercent ?? 0,
-    })
-    .returning();
-  return row;
+}): Promise<FeatureFlag> {
+  const result = await db.execute(sql`
+    INSERT INTO feature_flags (key, name, description, enabled, category, rollout_percent)
+    VALUES (${data.key}, ${data.name}, ${data.description ?? null}, ${data.enabled ?? false}, ${data.category ?? "general"}, ${data.rolloutPercent ?? 0})
+    RETURNING *
+  `);
+  return (result.rows?.[0] ?? null) as FeatureFlag;
 }
 
 export async function updateFeatureFlag(
@@ -60,20 +54,22 @@ export async function updateFeatureFlag(
     category?: string;
     rolloutPercent?: number;
   },
-) {
-  const [row] = await db
-    .update(featureFlagsTable)
-    .set({
-      ...data,
-      updatedAt: new Date(),
-    })
-    .where(eq(featureFlagsTable.id, id))
-    .returning();
-  return row ?? null;
+): Promise<FeatureFlag | null> {
+  const pairs: any[] = [];
+  if (data.name !== undefined) { pairs.push(sql`name = ${data.name}`); }
+  if (data.description !== undefined) { pairs.push(sql`description = ${data.description}`); }
+  if (data.enabled !== undefined) { pairs.push(sql`enabled = ${data.enabled}`); }
+  if (data.category !== undefined) { pairs.push(sql`category = ${data.category}`); }
+  if (data.rolloutPercent !== undefined) { pairs.push(sql`rollout_percent = ${data.rolloutPercent}`); }
+  pairs.push(sql`updated_at = now()`);
+  const result = await db.execute(sql`
+    UPDATE feature_flags SET ${sql.join(pairs, sql`, `)} WHERE id = ${id} RETURNING *
+  `);
+  return (result.rows?.[0] ?? null) as FeatureFlag | null;
 }
 
-export async function deleteFeatureFlag(id: string) {
-  await db.delete(featureFlagsTable).where(eq(featureFlagsTable.id, id));
+export async function deleteFeatureFlag(id: string): Promise<void> {
+  await db.execute(sql`DELETE FROM feature_flags WHERE id = ${id}`);
 }
 
 export async function upsertFeatureFlags(flags: Array<{
@@ -83,7 +79,7 @@ export async function upsertFeatureFlags(flags: Array<{
   enabled?: boolean;
   category?: string;
   rolloutPercent?: number;
-}>) {
+}>): Promise<void> {
   for (const flag of flags) {
     const existing = await getFeatureFlagByKey(flag.key);
     if (!existing) {
