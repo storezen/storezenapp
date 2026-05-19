@@ -95,7 +95,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   if (!loading && !user) {
     redirect("/login");
   }
-  if (!loading && user && user.plan === "admin") {
+  if (!loading && user && (user.isAdmin || user.plan === "admin")) {
     redirect("/admin");
   }
 

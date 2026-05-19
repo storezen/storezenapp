@@ -138,6 +138,10 @@ export async function meController(req: Request, res: Response) {
     if (!req.user?.id) return res.status(401).json({ error: "Unauthorized" });
     const user = await findUserById(req.user.id);
     if (!user) return res.status(404).json({ error: "User not found" });
+    // Authoritative source: JWT payload (set at login) overrides DB values.
+    // Prevents stale/incorrect DB data from breaking admin access.
+    (user as { plan: string }).plan = req.user.plan ?? user.plan;
+    (user as any).isAdmin = req.user.isAdmin ?? user.plan === "admin";
     // Fallback: if storeUsersTable had no entry but JWT has storeId (e.g. adminLogin
     // uses storesTable.userId directly), look up the store slug.
     if (!user.storeSlug && req.user.storeId) {

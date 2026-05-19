@@ -82,7 +82,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (!loading && !user) router.push("/admin/login");
-    if (!loading && user && user.plan !== "admin") router.push("/account");
+    if (!loading && user && !user.isAdmin && user.plan !== "admin") router.push("/account");
   }, [user, loading, router]);
 
   useEffect(() => {
