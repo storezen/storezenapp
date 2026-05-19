@@ -158,7 +158,7 @@ export async function findPublicProductBySlug(storeSlug: string, slug: string) {
   return product ?? null;
 }
 
-export async function listStoreProducts(filter: PrivateFilter) {
+export async function listStoreProducts(filter: PrivateFilter & { page?: number; pageSize?: number }) {
   let inCollectionIds: string[] | undefined;
   if (filter.collectionId) {
     const col = await getCollectionByIdForStore(filter.collectionId, filter.storeId);
@@ -169,40 +169,45 @@ export async function listStoreProducts(filter: PrivateFilter) {
     }
   }
   if (inCollectionIds && inCollectionIds.length === 0) {
-    return [];
+    return { items: [], total: 0 };
   }
-  return db
-    .select()
-    .from(productsTable)
-    .where(
-      and(
-        eq(productsTable.storeId, filter.storeId),
-        inCollectionIds ? inArray(productsTable.id, inCollectionIds) : undefined,
-        filter.category ? eq(productsTable.category, filter.category) : undefined,
-        filter.status ? eq(productsTable.isActive, filter.status === "active") : undefined,
-        filter.publishStatus === "draft"
-          ? eq(productsTable.isDraft, true)
-          : filter.publishStatus === "active"
-            ? or(eq(productsTable.isDraft, false), isNull(productsTable.isDraft))
-            : undefined,
-        filter.stock === "out"
-          ? or(eq(productsTable.stock, 0), isNull(productsTable.stock))
-          : filter.stock === "in_stock"
-            ? sql`coalesce(${productsTable.stock}, 0) > 0`
-            : filter.stock === "low"
-              ? sql`coalesce(${productsTable.stock}, 0) > 0 and coalesce(${productsTable.stock}, 0) <= coalesce(${productsTable.lowStockThreshold}, 5)`
-              : undefined,
-        filter.q
-          ? or(
-              ilike(productsTable.name, `%${filter.q}%`),
-              ilike(productsTable.description, `%${filter.q}%`),
-              ilike(productsTable.category, `%${filter.q}%`),
-              ilike(productsTable.sku, `%${filter.q}%`),
-            )
+  const conditions = and(
+    eq(productsTable.storeId, filter.storeId),
+    inCollectionIds ? inArray(productsTable.id, inCollectionIds) : undefined,
+    filter.category ? eq(productsTable.category, filter.category) : undefined,
+    filter.status ? eq(productsTable.isActive, filter.status === "active") : undefined,
+    filter.publishStatus === "draft"
+      ? eq(productsTable.isDraft, true)
+      : filter.publishStatus === "active"
+        ? or(eq(productsTable.isDraft, false), isNull(productsTable.isDraft))
+        : undefined,
+    filter.stock === "out"
+      ? or(eq(productsTable.stock, 0), isNull(productsTable.stock))
+      : filter.stock === "in_stock"
+        ? sql`coalesce(${productsTable.stock}, 0) > 0`
+        : filter.stock === "low"
+          ? sql`coalesce(${productsTable.stock}, 0) > 0 and coalesce(${productsTable.stock}, 0) <= coalesce(${productsTable.lowStockThreshold}, 5)`
           : undefined,
-      ),
-    )
-    .orderBy(desc(productsTable.createdAt));
+    filter.q
+      ? or(
+          ilike(productsTable.name, `%${filter.q}%`),
+          ilike(productsTable.description, `%${filter.q}%`),
+          ilike(productsTable.category, `%${filter.q}%`),
+          ilike(productsTable.sku, `%${filter.q}%`),
+        )
+      : undefined,
+  );
+
+  const page = filter.page ?? 1;
+  const pageSize = filter.pageSize ?? 50;
+  const offset = (page - 1) * pageSize;
+
+  const [items, countResult] = await Promise.all([
+    db.select().from(productsTable).where(conditions).orderBy(desc(productsTable.createdAt)).limit(pageSize).offset(offset),
+    db.select({ count: sql<number>`count(*)::int` }).from(productsTable).where(conditions),
+  ]);
+
+  return { items, total: countResult[0]?.count ?? 0 };
 }
 
 export async function listStoreProductsPaginated(params: {

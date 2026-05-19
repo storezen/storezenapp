@@ -75,8 +75,8 @@ export async function getStoreProductsController(req: Request, res: Response) {
     if (!req.user?.storeId) return res.status(401).json({ error: "Unauthorized" });
     const parsed = storeProductsQuerySchema.safeParse(req.query);
     if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
-    const { category, q, status, publishStatus, collectionId, stock } = parsed.data;
-    const products = await getStoreProducts({
+    const { category, q, status, publishStatus, collectionId, stock, page, pageSize } = parsed.data;
+    const result = await getStoreProducts({
       storeId: req.user.storeId,
       category,
       q,
@@ -84,8 +84,10 @@ export async function getStoreProductsController(req: Request, res: Response) {
       publishStatus,
       collectionId,
       stock: stock && stock !== "all" ? stock : undefined,
+      page: page ?? 1,
+      pageSize: pageSize ?? 50,
     });
-    return res.json({ products });
+    return res.json(result);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Failed to load products";
     return res.status(500).json({ error: msg });

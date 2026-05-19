@@ -77,6 +77,12 @@ export async function updateStorePayment(userId: string, paymentMethods: unknown
   return updateStoreById(store.id, { paymentMethods });
 }
 
+export async function updateStoreNotifications(userId: string, notificationSettings: unknown) {
+  const store = await assertStore(userId);
+  if (!store) throw new Error("StoreNotFound");
+  return updateStoreById(store.id, { notificationSettings });
+}
+
 export async function updateStorePages(userId: string, body: unknown) {
   const store = await assertStore(userId);
   if (!store) throw new Error("StoreNotFound");

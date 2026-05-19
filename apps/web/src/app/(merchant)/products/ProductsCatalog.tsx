@@ -52,7 +52,7 @@ export function ProductsCatalog() {
         transition={{ duration: 0.5 }}
       >
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-500/25">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-white shadow-lg shadow-accent/25">
             <PackageSearch className="h-5 w-5" strokeWidth={2} />
           </div>
           <div>
@@ -76,7 +76,7 @@ export function ProductsCatalog() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search products..."
-            className="h-12 w-full rounded-2xl border border-zinc-200 bg-white pl-12 pr-12 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white"
+            className="h-12 w-full rounded-2xl border border-zinc-200 bg-white pl-12 pr-12 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent focus:bg-white"
           />
           <PackageSearch className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" strokeWidth={1.75} />
           {search && (
@@ -116,7 +116,7 @@ export function ProductsCatalog() {
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-emerald-500"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-primary-hover"
             >
               <X className="h-4 w-4" />
               Clear search

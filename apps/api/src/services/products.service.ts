@@ -62,8 +62,10 @@ export async function getStoreProducts(params: {
   publishStatus?: "active" | "draft" | "all";
   collectionId?: string;
   stock?: "in_stock" | "out" | "low" | "all";
+  page?: number;
+  pageSize?: number;
 }) {
-  const products = await listStoreProducts(params);
+  const result = await listStoreProducts(params);
   const links = await listCollectionMembershipByStore(params.storeId);
   const m = new Map<string, { ids: string[]; names: string[] }>();
   for (const l of links) {
@@ -72,7 +74,7 @@ export async function getStoreProducts(params: {
     cur.names.push(l.name);
     m.set(l.productId, cur);
   }
-  return products.map((p) => {
+  const products = result.items.map((p: any) => {
     const c = m.get(p.id);
     return {
       ...p,
@@ -80,6 +82,7 @@ export async function getStoreProducts(params: {
       collectionLabels: c?.names ?? [],
     };
   });
+  return { products, total: result.total };
 }
 
 export async function getPublicProductBySlug(params: { storeSlug: string; slug: string }) {

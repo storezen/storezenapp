@@ -24,6 +24,10 @@ export const updateStorePaymentSchema = z.object({
   payment_methods: z.unknown().optional(),
 }).passthrough();
 
+export const updateStoreNotificationsSchema = z.object({
+  notification_settings: z.unknown().optional(),
+}).passthrough();
+
 const campaignChannel = z.enum(["meta", "tiktok", "email", "other"]);
 const campaignStatus = z.enum(["draft", "active", "paused", "ended"]);
 

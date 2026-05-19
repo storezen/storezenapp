@@ -12,6 +12,7 @@ import {
   removeMyCampaign,
   updateMyStore,
   updateStoreDelivery,
+  updateStoreNotifications,
   updateStorePages,
   updateStorePayment,
   updateStorePixel,
@@ -22,6 +23,7 @@ import {
   updateCampaignSchema,
   updateMyStoreSchema,
   updateStoreDeliverySchema,
+  updateStoreNotificationsSchema,
   updateStorePaymentSchema,
   updateStorePixelSchema,
   updateStoreThemeSchema,
@@ -120,7 +122,20 @@ export async function updateStorePaymentController(req: Request, res: Response) 
   } catch (error) {
     if (error instanceof Error && error.message === "Unauthorized") return res.status(401).json({ error: "Unauthorized" });
     if (error instanceof Error && error.message === "StoreNotFound") return res.status(404).json({ error: "Store not found" });
-    return res.status(500).json({ error: "Failed to update payment methods" });
+    return res.status(500).json({ error: "Failed to update payment settings" });
+  }
+}
+
+export async function updateStoreNotificationsController(req: Request, res: Response) {
+  try {
+    const parsed = updateStoreNotificationsSchema.safeParse(req.body);
+    if (!parsed.success) { const issues = parsed.error.issues.map((i) => i.message).join(", "); return res.status(400).json({ error: issues }); }
+    const store = await updateStoreNotifications(requireUserId(req), parsed.data.notification_settings ?? parsed.data);
+    return res.json(store);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Unauthorized") return res.status(401).json({ error: "Unauthorized" });
+    if (error instanceof Error && error.message === "StoreNotFound") return res.status(404).json({ error: "Store not found" });
+    return res.status(500).json({ error: "Failed to update notification settings" });
   }
 }
 

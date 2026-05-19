@@ -163,7 +163,7 @@ export function ProductCard({ product, variant = "store" }: { product: Product; 
           {isPreview ? (
             <span>{product.name}</span>
           ) : (
-            <Link href={`/products/${product.slug}`} className="transition-colors hover:text-emerald-600">
+            <Link href={`/products/${product.slug}`} className="transition-colors hover:text-primary">
               {product.name}
             </Link>
           )}
@@ -229,7 +229,7 @@ export function ProductCard({ product, variant = "store" }: { product: Product; 
                   type="button"
                   onClick={() => setQuickOrderOpen(true)}
                   whileTap={{ scale: 0.97 }}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 text-[12px] sm:text-[13px] font-bold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-500 hover:shadow-xl"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-accent text-[12px] sm:text-[13px] font-bold text-white shadow-lg shadow-accent/25 hover:bg-accent-hover hover:shadow-xl"
                 >
                   <Zap className="h-3.5 w-3.5" strokeWidth={2} />
                   Buy Now (COD)
@@ -243,7 +243,7 @@ export function ProductCard({ product, variant = "store" }: { product: Product; 
                   className={cn(
                     "flex h-9 w-full items-center justify-center gap-2 rounded-xl border-2 border-zinc-200 text-[11px] sm:text-[12px] font-bold transition-all duration-200",
                     added
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-600"
+                      ? "border-primary/30 bg-primary-light text-primary"
                       : "text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50",
                     isPreview && "pointer-events-none select-none opacity-60",
                   )}

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 function highlightSmartwatchWord(line: string) {
   return line.split(/(Smartwatches|smartwatches)/i).map((p, j) =>
     /^(Smartwatches|smartwatches)$/i.test(p) ? (
-      <span key={j} className="text-emerald-400">
+      <span key={j} className="text-accent">
         {p}
       </span>
     ) : (
@@ -70,7 +70,7 @@ function HeroBlockView({
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(20,98,184,0.28),transparent_50%)]" />
       <div className="shop-container relative z-10 py-12 md:py-16">
         {s.badge ? (
-          <p className="inline-flex rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1 text-xs font-semibold tracking-[2px] text-emerald-400">
+          <p className="inline-flex rounded-full border border-accent/40 bg-accent/10 px-4 py-1 text-xs font-semibold tracking-[2px] text-accent">
             ● {s.badge}
           </p>
         ) : null}
@@ -237,7 +237,7 @@ export function HomePageView({ initialContent }: { initialContent?: HomePageCont
             return (
               <div key={block.id} className={cn("shop-container", vis)}>
                 <section className={cn("rounded-2xl bg-gradient-to-r px-6 py-12 text-white sm:px-8 sm:py-14", grad)}>
-                  {s.eyebrow ? <p className="text-xs font-bold tracking-[3px] text-emerald-400">{s.eyebrow}</p> : null}
+                  {s.eyebrow ? <p className="text-xs font-bold tracking-[3px] text-accent">{s.eyebrow}</p> : null}
                   {s.title ? (
                     <h3 className="section-title mt-2 text-2xl font-extrabold leading-tight sm:text-3xl md:text-5xl">
                       {s.title.split("\n").map((line, i) => (
@@ -249,7 +249,7 @@ export function HomePageView({ initialContent }: { initialContent?: HomePageCont
                   ) : null}
                   {s.subtitle ? <p className="mt-3 text-white/80">{s.subtitle}</p> : null}
                   {s.cta?.label ? (
-                    <Link href={s.cta.href || "/products"} className="mt-6 inline-flex rounded-xl bg-emerald-500 px-6 py-3 font-semibold text-white">
+                    <Link href={s.cta.href || "/products"} className="mt-6 inline-flex rounded-xl bg-accent px-6 py-3 font-semibold text-white hover:bg-accent-hover">
                       {s.cta.label}
                     </Link>
                   ) : null}
@@ -279,7 +279,7 @@ export function HomePageView({ initialContent }: { initialContent?: HomePageCont
                     ) : null}
                     <div className="flex flex-1 flex-col justify-center px-6 py-8 sm:px-8">
                       {s.eyebrow ? (
-                        <p className={cn("text-xs font-bold tracking-[2px]", dark ? "text-emerald-400" : "text-emerald-600")}>{s.eyebrow}</p>
+                        <p className={cn("text-xs font-bold tracking-[2px]", dark ? "text-accent" : "text-primary")}>{s.eyebrow}</p>
                       ) : null}
                       {s.title ? <h3 className="section-title mt-2 text-2xl font-extrabold md:text-3xl">{s.title}</h3> : null}
                       {s.subtitle ? <p className={cn("mt-2 max-w-xl text-sm", dark ? "text-white/75" : "text-zinc-600")}>{s.subtitle}</p> : null}
@@ -360,7 +360,7 @@ export function HomePageView({ initialContent }: { initialContent?: HomePageCont
                   <ul className="mt-4 space-y-3 text-sm text-zinc-700">
                     {lines.map((line, i) => (
                       <li key={i} className="flex gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
                         <span>{line}</span>
                       </li>
                     ))}
@@ -434,7 +434,7 @@ function NewsletterBlock({
         <h2 className="section-title text-xl font-bold text-zinc-900 md:text-2xl">{title || "Stay in the loop"}</h2>
         {subtitle ? <p className="mt-2 max-w-xl text-sm text-zinc-600">{subtitle}</p> : null}
         {done ? (
-          <p className="mt-4 text-sm font-medium text-emerald-600">Thanks — you&apos;re on the list.</p>
+          <p className="mt-4 text-sm font-medium text-primary">Thanks — you&apos;re on the list.</p>
         ) : (
           <form
             className="mt-5 flex max-w-lg flex-col gap-2 sm:flex-row"
@@ -448,7 +448,7 @@ function NewsletterBlock({
               type="email"
               required
               placeholder={placeholder || "Email address"}
-              className="h-11 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none ring-green-500/30 focus:ring-2"
+              className="h-11 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none ring-primary/30 focus:ring-2"
             />
             <Button type="submit" className="h-11 shrink-0 px-6">
               {buttonLabel || "Subscribe"}

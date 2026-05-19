@@ -78,3 +78,34 @@ export async function listPublicCollections(storeSlug: string): Promise<StoreCol
   };
   return res.collections ?? [];
 }
+
+export type BundleItem = {
+  id: string;
+  productId: string;
+  quantity: number;
+  name: string;
+  price: number;
+  salePrice?: number | null;
+  images: string[];
+};
+
+export type PublicBundle = {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  isActive: boolean;
+  items: BundleItem[];
+};
+
+export async function listPublicBundles(storeSlug: string): Promise<PublicBundle[]> {
+  try {
+    const res = (await apiFetch(`/stores/${encodeURIComponent(storeSlug)}/bundles`)) as { bundles?: PublicBundle[] };
+    return res.bundles ?? [];
+  } catch (e) {
+    console.error("[listPublicBundles] error:", e);
+    return [];
+  }
+}

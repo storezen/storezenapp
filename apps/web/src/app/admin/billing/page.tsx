@@ -1,23 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { DollarSign, TrendingUp, Users, Store, Download, RefreshCw, Search, Filter, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { DollarSign, TrendingUp, Users, Store, Download, RefreshCw, Search, ArrowUpRight, ArrowDownRight, CreditCard, AlertCircle, CheckCircle2, Clock } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell } from "recharts";
 
-type PlanData = {
-  name: string;
-  stores: number;
-  revenue: number;
-  growth: number;
-};
-type Invoice = {
-  id: string;
-  store: string;
-  plan: string;
-  amount: number;
-  status: "paid" | "pending" | "failed" | "refunded";
-  date: string;
-};
+type PlanData = { name: string; stores: number; revenue: number; growth: number };
+type Invoice = { id: string; store: string; plan: string; amount: number; status: "paid" | "pending" | "failed" | "refunded"; date: string };
 
 const MOCK_PLANS: PlanData[] = [
   { name: "Free", stores: 124, revenue: 0, growth: 0 },
@@ -32,40 +21,73 @@ const MOCK_INVOICES: Invoice[] = [
   { id: "INV-003", store: "Home Decor", plan: "Enterprise", amount: 15000, status: "pending", date: "2026-05-13" },
   { id: "INV-004", store: "Books & Co", plan: "Growth", amount: 5000, status: "failed", date: "2026-05-12" },
   { id: "INV-005", store: "Sports Direct", plan: "Starter", amount: 2500, status: "paid", date: "2026-05-11" },
+  { id: "INV-006", store: "Organic Oasis", plan: "Growth", amount: 5000, status: "paid", date: "2026-05-10" },
+  { id: "INV-007", store: "Fashion Hub", plan: "Starter", amount: 2500, status: "refunded", date: "2026-05-09" },
+  { id: "INV-008", store: "Gadget World", plan: "Enterprise", amount: 15000, status: "paid", date: "2026-05-08" },
 ];
 
-const STATUS_META: Record<string, { color: string }> = {
-  paid: { color: "bg-emerald-500/10 text-emerald-400" },
-  pending: { color: "bg-amber-500/10 text-amber-400" },
-  failed: { color: "bg-red-500/10 text-red-400" },
-  refunded: { color: "bg-zinc-800 text-zinc-400" },
+const mrrHistory = [
+  { month: "Dec", mrr: 380000, subscribers: 120 },
+  { month: "Jan", mrr: 410000, subscribers: 132 },
+  { month: "Feb", mrr: 395000, subscribers: 128 },
+  { month: "Mar", mrr: 450000, subscribers: 140 },
+  { month: "Apr", mrr: 470000, subscribers: 146 },
+  { month: "May", mrr: 494000, subscribers: 146 },
+];
+
+const STATUS_META: Record<string, { label: string; icon: React.ElementType; color: string }> = {
+  paid: { label: "Paid", icon: CheckCircle2, color: "bg-emerald-500/10 text-emerald-400" },
+  pending: { label: "Pending", icon: Clock, color: "bg-amber-500/10 text-amber-400" },
+  failed: { label: "Failed", icon: AlertCircle, color: "bg-red-500/10 text-red-400" },
+  refunded: { label: "Refunded", icon: AlertCircle, color: "bg-zinc-800 text-zinc-400" },
 };
+
+const PIE_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6"];
+
+function ChartTooltip({ active, payload, label, formatter }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 shadow-xl">
+      <p className="mb-1.5 text-xs font-semibold text-zinc-400">{label}</p>
+      {payload.map((entry: any, i: number) => (
+        <p key={i} className="text-xs font-medium" style={{ color: entry.color }}>
+          {entry.name}: {formatter ? formatter(entry.value) : entry.value.toLocaleString()}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export default function BillingPage() {
   const [search, setSearch] = useState("");
   const totalMRR = MOCK_PLANS.reduce((s, p) => s + p.revenue, 0);
   const activeSubscriptions = MOCK_PLANS.reduce((s, p) => s + p.stores, 0);
 
+  const paidPlans = MOCK_PLANS.filter((p) => p.revenue > 0);
+  const pieData = paidPlans.map((p) => ({ name: p.name, value: p.revenue }));
+
   const filteredInvoices = MOCK_INVOICES.filter((inv) =>
-    inv.store.toLowerCase().includes(search.toLowerCase()) ||
-    inv.id.toLowerCase().includes(search.toLowerCase())
+    inv.store.toLowerCase().includes(search.toLowerCase()) || inv.id.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-100">Subscription & Billing</h1>
-          <p className="mt-0.5 text-sm text-zinc-500">Platform revenue and subscription management</p>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10">
+            <CreditCard className="h-5 w-5 text-emerald-400" strokeWidth={1.8} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-100">Billing</h1>
+            <p className="mt-0.5 text-sm text-zinc-500">Revenue: {formatCurrency(totalMRR)}/mo</p>
+          </div>
         </div>
-        <button className="flex items-center gap-2 px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm font-medium rounded-lg hover:bg-zinc-700 border border-zinc-700/50">
+        <button className="flex items-center gap-2 px-3 py-1.5 bg-zinc-800 text-zinc-300 text-sm font-medium rounded-lg hover:bg-zinc-700 border border-zinc-700/50 transition-colors">
           <Download className="h-4 w-4" />
-          Export Report
+          Export
         </button>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <div className="flex items-center justify-between mb-2">
@@ -88,7 +110,7 @@ export default function BillingPage() {
             </div>
           </div>
           <p className="text-2xl font-extrabold text-zinc-100">{activeSubscriptions}</p>
-          <p className="mt-1 text-xs text-zinc-500">active paid plans</p>
+          <p className="mt-1 text-xs text-zinc-500">total stores</p>
         </div>
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <div className="flex items-center justify-between mb-2">
@@ -110,37 +132,89 @@ export default function BillingPage() {
               <Store className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-2xl font-extrabold text-zinc-100">3</p>
-          <p className="mt-1 text-xs text-zinc-500">requires attention</p>
+          <p className="text-2xl font-extrabold text-zinc-100">{MOCK_INVOICES.filter((i) => i.status === "failed").length}</p>
+          <p className="mt-1 text-xs text-zinc-500">needs attention</p>
         </div>
       </div>
 
-      {/* Plans Breakdown */}
+      {/* MRR Trend + Revenue Pie */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-zinc-100">MRR Trend</h2>
+            <span className="text-xs text-zinc-500">6 months</span>
+          </div>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={mrrHistory}>
+                <defs>
+                  <linearGradient id="mrrGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.25} />
+                    <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#71717a" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: "#71717a" }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
+                <Tooltip content={<ChartTooltip formatter={(v: number) => formatCurrency(v)} />} />
+                <Area type="monotone" dataKey="mrr" name="MRR" stroke="#10b981" strokeWidth={2} fill="url(#mrrGrad)" dot={false} activeDot={{ r: 4, fill: "#10b981" }} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <h2 className="mb-4 text-sm font-bold text-zinc-100">Revenue by Plan</h2>
+          <div className="h-44">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={pieData} cx="50%" cy="50%" innerRadius={44} outerRadius={64} paddingAngle={3} dataKey="value">
+                  {pieData.map((_, i) => (
+                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={<ChartTooltip formatter={(v: number) => formatCurrency(v)} />} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-3 space-y-1.5">
+            {paidPlans.map((p, i) => (
+              <div key={p.name} className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PIE_COLORS[i] }} />
+                  <span className="text-zinc-400">{p.name}</span>
+                </div>
+                <span className="text-zinc-200 font-medium">{formatCurrency(p.revenue)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Plan Distribution */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-800">
           <h2 className="text-base font-bold text-zinc-100">Plan Distribution</h2>
         </div>
-        <div className="p-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {MOCK_PLANS.map((plan) => (
-            <div key={plan.name} className="rounded-lg border border-zinc-800 bg-zinc-800/30 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{plan.name}</p>
-              <p className="text-xl font-extrabold text-zinc-100 mt-1">{plan.stores}</p>
-              <p className="text-xs text-zinc-500">stores</p>
-              {plan.revenue > 0 && (
-                <div className="flex items-center gap-1 mt-2 text-xs text-emerald-400">
-                  <ArrowUpRight className="h-3 w-3" />
-                  <span>{plan.growth}% growth</span>
-                </div>
-              )}
-            </div>
-          ))}
+        <div className="p-5">
+          <div className="h-40">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={MOCK_PLANS} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 10, fill: "#71717a" }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: "#a1a1aa" }} axisLine={false} tickLine={false} width={80} />
+                <Tooltip content={<ChartTooltip />} />
+                <Bar dataKey="stores" name="Stores" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={18} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </div>
 
-      {/* Invoices Table */}
+      {/* Invoices */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
-          <h2 className="text-base font-bold text-zinc-100">Recent Invoices</h2>
+          <h2 className="text-base font-bold text-zinc-100">Invoices</h2>
           <div className="relative max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
             <input
@@ -164,20 +238,25 @@ export default function BillingPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/50">
-            {filteredInvoices.map((inv) => (
-              <tr key={inv.id} className="hover:bg-zinc-800/30">
-                <td className="px-5 py-3 font-mono text-xs text-zinc-400">{inv.id}</td>
-                <td className="px-5 py-3 font-medium text-zinc-200">{inv.store}</td>
-                <td className="px-5 py-3 text-zinc-400">{inv.plan}</td>
-                <td className="px-5 py-3 text-right font-medium text-zinc-200">{formatCurrency(inv.amount)}</td>
-                <td className="px-5 py-3">
-                  <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", STATUS_META[inv.status]?.color)}>
-                    {inv.status}
-                  </span>
-                </td>
-                <td className="px-5 py-3 text-zinc-500">{inv.date}</td>
-              </tr>
-            ))}
+            {filteredInvoices.map((inv) => {
+              const meta = STATUS_META[inv.status];
+              const Icon = meta.icon;
+              return (
+                <tr key={inv.id} className="hover:bg-zinc-800/30">
+                  <td className="px-5 py-3 font-mono text-xs text-zinc-400">{inv.id}</td>
+                  <td className="px-5 py-3 font-medium text-zinc-200">{inv.store}</td>
+                  <td className="px-5 py-3 text-zinc-400">{inv.plan}</td>
+                  <td className="px-5 py-3 text-right font-medium text-zinc-200">{formatCurrency(inv.amount)}</td>
+                  <td className="px-5 py-3">
+                    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold", meta.color)}>
+                      <Icon className="h-3 w-3" />
+                      {meta.label}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-zinc-500">{inv.date}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

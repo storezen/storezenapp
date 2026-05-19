@@ -110,6 +110,10 @@ export default function SettingsPage() {
         setDeliveryTime(ds.deliveryTime ?? "3-5 days");
         setMetaPixelId(String(store.metaPixel ?? ""));
         setTiktokPixelId(String(store.tiktokPixel ?? ""));
+        const ns = (store.notificationSettings as { orderNotifications?: boolean; whatsappUpdates?: boolean; lowStockAlerts?: boolean } | null) || {};
+        setNotifOrder(ns.orderNotifications ?? true);
+        setNotifWhatsapp(ns.whatsappUpdates ?? true);
+        setNotifStock(ns.lowStockAlerts ?? true);
       })
       .catch(() => {});
   }, [user?.storeId]);
@@ -209,6 +213,28 @@ export default function SettingsPage() {
       setPixelMsg("Failed to save pixel settings");
     } finally {
       setPixelSaving(false);
+    }
+  }
+
+  async function handleNotifSave() {
+    setNotifSaving(true);
+    setNotifMsg("");
+    try {
+      await authFetch(`/stores/my/notifications`, {
+        method: "PUT",
+        body: JSON.stringify({
+          notificationSettings: {
+            orderNotifications: notifOrder,
+            whatsappUpdates: notifWhatsapp,
+            lowStockAlerts: notifStock,
+          },
+        }),
+      });
+      setNotifMsg("Notification settings saved!");
+    } catch {
+      setNotifMsg("Failed to save notification settings");
+    } finally {
+      setNotifSaving(false);
     }
   }
 
@@ -525,6 +551,17 @@ export default function SettingsPage() {
                   </button>
                 </div>
               ))}
+              {notifMsg && (
+                <p className={cn("text-sm", notifMsg.includes("saved") ? "text-emerald-600" : "text-red-600")}>
+                  {notifMsg}
+                </p>
+              )}
+              <div className="flex justify-end">
+                <Button onClick={handleNotifSave} disabled={notifSaving} className="gap-2">
+                  <Save className="h-4 w-4" />
+                  {notifSaving ? "Saving..." : "Save Notification Settings"}
+                </Button>
+              </div>
             </div>
           )}
 

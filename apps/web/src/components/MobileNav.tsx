@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
-import { Home, ShoppingBag, Package, User, ShoppingCart, MessageCircle, Search, Plus, X } from "lucide-react";
+import { Home, ShoppingBag, Package, User, ShoppingCart, MessageCircle, Search, Plus, X, Gift } from "lucide-react";
 import { WHATSAPP } from "@/lib/constants";
 import { useCart } from "@/hooks/use-cart";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ type Tab = {
 const TABS: Tab[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/products", label: "Shop", icon: ShoppingBag },
+  { href: "/deals", label: "Deals", icon: Gift },
   { href: "/track", label: "Track", icon: Package },
 ];
 

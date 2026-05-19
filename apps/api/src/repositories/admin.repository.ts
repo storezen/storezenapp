@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
-import { db, ordersTable, platformSettingsTable, storesTable, usersTable, subscriptionsTable } from "../db";
+import { db, ordersTable, platformSettingsTable, storesTable, usersTable, subscriptionsTable, featureFlagsTable } from "../db";
 
 type ListFilters = {
   page?: number;

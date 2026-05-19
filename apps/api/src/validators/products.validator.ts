@@ -31,6 +31,8 @@ export const storeProductsQuerySchema = z.object({
   publishStatus: z.enum(["active", "draft", "all"]).optional(),
   collectionId: z.string().uuid().optional(),
   stock: z.enum(["in_stock", "out", "low", "all"]).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(500).optional(),
 });
 
 export const createProductSchema = z.object({

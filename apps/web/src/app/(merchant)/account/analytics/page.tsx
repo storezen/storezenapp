@@ -1,12 +1,24 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Eye, MousePointerClick, ShoppingCart, CreditCard, DollarSign, Users, TrendingDown, Package, Activity } from "lucide-react";
+import { Eye, MousePointerClick, ShoppingCart, CreditCard, DollarSign, TrendingDown, Activity, TrendingUp, BarChart3, LineChart, ExternalLink } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useSocket } from "@/hooks/use-socket";
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 // ── Types ──
+interface AnalyticsDayRow {
+  day: string;
+  sessions: number;
+  productViews: number;
+  addToCarts: number;
+  checkouts: number;
+  ordersPlaced: number;
+  revenue: number;
+  source: "recorded" | "estimated";
+}
+
 interface FunnelStep {
   step: string;
   count: number;
@@ -41,6 +53,13 @@ interface AnalyticsSummary {
   dataSource: string;
 }
 
+interface RepeatPurchase {
+  totalCustomers: number;
+  repeaters: number;
+  repeatRate: number;
+  lookbackDays: number;
+}
+
 const STEP_LABELS: Record<string, string> = {
   page_view: "Visitors",
   product_view: "Product Views",
@@ -65,7 +84,7 @@ function FunnelBar({ step, max }: { step: FunnelStep; max: number }) {
     step.step === "product_view" ? "bg-sky-500" :
     step.step === "add_to_cart" ? "bg-amber-500" :
     step.step === "begin_checkout" ? "bg-orange-500" :
-    "bg-emerald-500";
+    "bg-primary";
   return (
     <div className="flex items-center gap-3">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100">
@@ -90,12 +109,28 @@ function FunnelBar({ step, max }: { step: FunnelStep; max: number }) {
   );
 }
 
+function ChartTooltip({ active, payload, label, formatter }: any) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 shadow-lg">
+      <p className="mb-1.5 text-xs font-semibold text-zinc-500">{label}</p>
+      {payload.map((entry: any, i: number) => (
+        <p key={i} className="text-xs font-medium" style={{ color: entry.color }}>
+          {entry.name}: {formatter ? formatter(entry.value) : entry.value.toLocaleString()}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 // ── Main Page ──
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<"24h" | "7d" | "30d" | "90d">("30d");
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
+  const [days, setDays] = useState<AnalyticsDayRow[]>([]);
   const [funnel, setFunnel] = useState<FunnelStep[]>([]);
   const [products, setProducts] = useState<ProductAnalytics[]>([]);
+  const [repeatPurchase, setRepeatPurchase] = useState<RepeatPurchase | null>(null);
   const [live, setLive] = useState<LiveVisitors>({ total: 0, products: {} });
   const [loading, setLoading] = useState(true);
 
@@ -113,7 +148,11 @@ export default function AnalyticsPage() {
       authFetch(`/events/products?hours=${h}`).catch(() => null),
       authFetch("/events/live").catch(() => null),
     ]);
-    if (analyticsRes) setSummary((analyticsRes as any).summary ?? null);
+    if (analyticsRes) {
+      setSummary((analyticsRes as any).summary ?? null);
+      setDays((analyticsRes as any).days ?? []);
+      setRepeatPurchase((analyticsRes as any).repeatPurchase ?? null);
+    }
     if (funnelRes) setFunnel((funnelRes as any).funnel ?? []);
     if (productsRes) setProducts((productsRes as any).products ?? []);
     if (liveRes) setLive(liveRes as LiveVisitors);
@@ -122,14 +161,12 @@ export default function AnalyticsPage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Socket.IO auto-refresh
   useEffect(() => {
     if (!on) return;
     const unsub = on("activity_feed", () => fetchData());
     return () => unsub?.();
   }, [on, fetchData]);
 
-  // Refresh live visitors every 15s
   useEffect(() => {
     const iv = setInterval(() => {
       authFetch("/events/live").then((r) => setLive(r as LiveVisitors)).catch(() => {});
@@ -152,28 +189,40 @@ export default function AnalyticsPage() {
 
   const hasNoData = !summary || summary.sessions === 0;
 
+  const chartDays = days.map((d) => ({
+    ...d,
+    shortDay: d.day.slice(5),
+    revenueNum: d.revenue,
+  }));
+
+  const maxProductViews = products.length > 0 ? Math.max(...products.map((p) => Math.max(p.views, p.purchases))) : 1;
+
   return (
     <div>
       {/* Header */}
       <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold text-zinc-900">Analytics</h1>
-          <p className="text-xs text-zinc-500">
-            {summary?.dataSource === "estimated" ? "Estimated data (no events tracked yet)" : "Last " + period}
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+            <BarChart3 className="h-5 w-5 text-primary" strokeWidth={1.8} />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-zinc-900">Analytics</h1>
+            <p className="text-xs text-zinc-500">
+              {summary?.dataSource === "estimated" ? "Estimated (no events tracked yet)" : `Last ${period}`}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* Live visitors badge */}
           {live.total > 0 && (
-            <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <div className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
+              <span className="h-2 w-2 rounded-full bg-primary animate-pulseSoft" />
               {live.total} live
             </div>
           )}
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as typeof period)}
-            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600"
+            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 outline-none focus:ring-2 focus:ring-accent/20"
           >
             <option value="24h">24 hours</option>
             <option value="7d">7 days</option>
@@ -199,8 +248,72 @@ export default function AnalyticsPage() {
             <MetricCard icon={MousePointerClick} label="Product Views" value={summary!.productViews.toLocaleString()} color="sky" />
             <MetricCard icon={ShoppingCart} label="Add to Cart" value={summary!.addToCarts.toLocaleString()} color="amber" />
             <MetricCard icon={CreditCard} label="Checkouts" value={summary!.checkouts.toLocaleString()} color="orange" />
-            <MetricCard icon={DollarSign} label="Revenue" value={formatCurrency(summary!.revenue)} color="emerald" />
+            <MetricCard icon={DollarSign} label="Revenue" value={formatCurrency(summary!.revenue)} color="primary" />
           </div>
+
+          {/* Revenue Area Chart */}
+          {chartDays.length > 0 && (
+            <div className="rounded-xl border border-zinc-100 bg-white p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <LineChart className="h-4 w-4 text-primary" strokeWidth={1.8} />
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Revenue Over Time</h3>
+                </div>
+                <span className="text-xs text-zinc-400">{chartDays.length} days</span>
+              </div>
+              <div className="h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartDays}>
+                    <defs>
+                      <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#E11D48" stopOpacity={0.2} />
+                        <stop offset="100%" stopColor="#E11D48" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                    <XAxis dataKey="shortDay" tick={{ fontSize: 10, fill: "#a1a1aa" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: "#a1a1aa" }} axisLine={false} tickLine={false} tickFormatter={(v) => formatCurrency(v)} />
+                    <Tooltip content={<ChartTooltip formatter={(v: number) => formatCurrency(v)} />} />
+                    <Area type="monotone" dataKey="revenueNum" name="Revenue" stroke="#E11D48" strokeWidth={2} fill="url(#revenueGrad)" dot={false} activeDot={{ r: 4, fill: "#E11D48" }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
+          {/* Sessions vs Product Views Area Chart */}
+          {chartDays.length > 0 && (
+            <div className="rounded-xl border border-zinc-100 bg-white p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4 text-accent" strokeWidth={1.8} />
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Traffic &amp; Engagement</h3>
+                </div>
+              </div>
+              <div className="h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartDays}>
+                    <defs>
+                      <linearGradient id="sessionsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#2563EB" stopOpacity={0.15} />
+                        <stop offset="100%" stopColor="#2563EB" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="viewsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#E11D48" stopOpacity={0.15} />
+                        <stop offset="100%" stopColor="#E11D48" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                    <XAxis dataKey="shortDay" tick={{ fontSize: 10, fill: "#a1a1aa" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: "#a1a1aa" }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Area type="monotone" dataKey="sessions" name="Sessions" stroke="#2563EB" strokeWidth={2} fill="url(#sessionsGrad)" dot={false} activeDot={{ r: 4, fill: "#2563EB" }} />
+                    <Area type="monotone" dataKey="productViews" name="Views" stroke="#E11D48" strokeWidth={2} fill="url(#viewsGrad)" dot={false} activeDot={{ r: 4, fill: "#E11D48" }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
 
           {/* Conversion row */}
           <div className="grid gap-4 lg:grid-cols-3">
@@ -214,7 +327,7 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
-            {/* Conversion cards */}
+            {/* Conversion + Repeat Purchase */}
             <div className="space-y-3">
               <div className="rounded-xl border border-zinc-100 bg-white p-5">
                 <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-500">Conversion</h3>
@@ -225,39 +338,52 @@ export default function AnalyticsPage() {
                 </div>
               </div>
 
-              {/* Orders card */}
               <div className="rounded-xl border border-zinc-100 bg-white p-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-zinc-500">Orders Placed</p>
                     <p className="mt-1 text-2xl font-bold text-zinc-900">{summary!.ordersPlaced}</p>
                   </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100">
-                    <ShoppingCart className="h-6 w-6 text-emerald-600" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+                    <ShoppingCart className="h-6 w-6 text-primary" />
                   </div>
                 </div>
               </div>
+
+              {repeatPurchase && (
+                <div className="rounded-xl border border-zinc-100 bg-white p-5">
+                  <p className="text-xs text-zinc-500">Repeat Purchase</p>
+                  <p className="mt-1 text-2xl font-bold text-zinc-900">{(repeatPurchase.repeatRate * 100).toFixed(1)}%</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400">
+                    {repeatPurchase.repeaters} of {repeatPurchase.totalCustomers} customers
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Product ranking */}
+          {/* Product ranking with horizontal bar chart */}
           <div className="rounded-xl border border-zinc-100 bg-white p-5">
-            <h3 className="mb-4 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              Popular Products
-            </h3>
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Popular Products</h3>
+              {products.length > 0 && (
+                <span className="text-[11px] text-zinc-400">{products.length} products</span>
+              )}
+            </div>
             {products.length === 0 ? (
               <p className="py-6 text-center text-xs text-zinc-400">No product data yet</p>
             ) : (
-              <div className="divide-y divide-zinc-100">
-                {products.map((p, i) => (
-                  <div key={p.id} className="flex items-center gap-3 py-2.5 text-xs">
-                    <span className="w-5 font-medium text-zinc-400">#{i + 1}</span>
-                    <span className="flex-1 truncate font-medium text-zinc-900">{p.name}</span>
-                    <span className="tabular-nums text-zinc-500">{p.views} views</span>
-                    <span className="tabular-nums text-zinc-500">{p.carts} carts</span>
-                    <span className="tabular-nums font-medium text-emerald-600">{p.purchases} sold</span>
-                  </div>
-                ))}
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={products.slice(0, 10)} layout="vertical" margin={{ left: 0, right: 0, top: 4, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <XAxis type="number" tick={{ fontSize: 10, fill: "#a1a1aa" }} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "#52525b" }} axisLine={false} tickLine={false} width={140} tickFormatter={(v) => v.length > 14 ? v.slice(0, 14) + "..." : v} />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Bar dataKey="views" name="Views" fill="#2563EB" radius={[0, 3, 3, 0]} barSize={10} />
+                    <Bar dataKey="purchases" name="Purchases" fill="#E11D48" radius={[0, 3, 3, 0]} barSize={10} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             )}
           </div>
@@ -275,7 +401,7 @@ function MetricCard({ icon: Icon, label, value, color }: { icon: any; label: str
     sky: "bg-sky-100 text-sky-600",
     amber: "bg-amber-100 text-amber-600",
     orange: "bg-orange-100 text-orange-600",
-    emerald: "bg-emerald-100 text-emerald-600",
+    primary: "bg-primary/10 text-primary",
   };
   return (
     <div className="rounded-xl border border-zinc-100 bg-white p-4">

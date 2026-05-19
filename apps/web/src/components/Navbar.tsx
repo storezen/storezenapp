@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Products", href: "/products" },
+  { label: "Deals", href: "/deals" },
   { label: "Collections", href: "/products", sub: ["Smartwatches", "Earbuds", "Accessories", "Audio"] },
   { label: "Track Order", href: "/track" },
   { label: "Contact", href: "/contact" },

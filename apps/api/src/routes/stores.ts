@@ -11,6 +11,7 @@ import {
   patchMyCampaignController,
   updateMyStoreController,
   updateStoreDeliveryController,
+  updateStoreNotificationsController,
   updateStorePagesController,
   updateStorePaymentController,
   updateStorePixelController,
@@ -30,6 +31,8 @@ router.put("/my/delivery", authenticate, updateStoreDeliveryController);
 router.patch("/my/delivery", authenticate, updateStoreDeliveryController);
 router.put("/my/payment", authenticate, updateStorePaymentController);
 router.patch("/my/payment", authenticate, updateStorePaymentController);
+router.put("/my/notifications", authenticate, updateStoreNotificationsController);
+router.patch("/my/notifications", authenticate, updateStoreNotificationsController);
 router.get("/my/pages", authenticate, getMyStorePagesController);
 router.put("/my/pages", authenticate, updateStorePagesController);
 router.get("/my/stats", authenticate, getStoreStatsController);

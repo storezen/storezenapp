@@ -1,25 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Plus,
-  Search,
-  Package,
-  Edit,
-  Trash2,
-  Eye,
-  Grid,
-  List,
-  Tag,
+  Plus, Search, Package, Edit, Trash2, Eye, Tag, List, Grid, ArrowUpDown,
+  ChevronRight, ChevronLeft, ChevronsLeft, ChevronsRight,
 } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/notifications/toast-system";
-import { useConfirmModal } from "@/components/ui/notifications/modal-system";
+import { useConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyProducts } from "@/components/empty-states";
 import type { Product } from "@/types";
 
@@ -29,12 +22,13 @@ type StockFilter = "all" | "low" | "out";
 
 export default function ProductsPage() {
   const router = useRouter();
-  const toast = useToast();
   const { deleteProduct } = useConfirmModal();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
@@ -42,32 +36,49 @@ export default function ProductsPage() {
   const [categories, setCategories] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
+  const toast = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
 
-  useEffect(() => {
-    authFetch("/products")
+  const PAGE_SIZE = 50;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const fetchProducts = useCallback(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    params.set("pageSize", String(PAGE_SIZE));
+    if (search) params.set("q", search);
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (stockFilter !== "all") params.set("stock", stockFilter);
+    if (categoryFilter) params.set("category", categoryFilter);
+
+    authFetch(`/products?${params}`)
       .then((data: unknown) => {
-        const response = data as { products?: Product[] };
+        const response = data as { products?: Product[]; total?: number };
         const list = response.products ?? [];
         setProducts(list);
-        const cats = new Set<string>();
-        list.forEach((p) => { if (p.category) cats.add(p.category); });
-        setCategories(Array.from(cats).sort());
+        setTotal(response.total ?? 0);
+        if (page === 1) {
+          const cats = new Set<string>();
+          list.forEach((p) => { if (p.category) cats.add(p.category); });
+          setCategories(Array.from(cats).sort());
+        }
       })
-      .catch(() => {})
+      .catch(() => toastRef.current.error("Failed to load products"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [page, search, statusFilter, stockFilter, categoryFilter]);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, stockFilter, categoryFilter]);
 
   function filtered() {
-    return products.filter((p) => {
-      if (search && !p.name?.toLowerCase().includes(search.toLowerCase())) return false;
-      if (statusFilter === "active" && p.is_active === false) return false;
-      if (statusFilter === "draft" && p.is_active !== false) return false;
-      if (stockFilter === "low" && (p.stock ?? 0) > (p.low_stock_threshold ?? 5)) return false;
-      if (stockFilter === "low" && (p.stock ?? 0) === 0) return false;
-      if (stockFilter === "out" && (p.stock ?? 0) > 0) return false;
-      if (categoryFilter && p.category !== categoryFilter) return false;
-      return true;
-    });
+    return products;
   }
 
   function toggleSelect(id: string) {
@@ -93,9 +104,8 @@ export default function ProductsPage() {
         )
       );
       setProducts((prev) => prev.map((p) => selected.has(p.id) ? { ...p, is_active: true, is_draft: false } : p));
-      toast.success(`${selected.size} products activated`);
-      setSelected(new Set());
-    } catch { toast.error("Bulk activation failed"); }
+      toastRef.current.success(`${selected.size} products activated`);
+    } catch { toastRef.current.error("Bulk activation failed"); }
     finally { setBulkLoading(false); }
   }
 
@@ -108,9 +118,8 @@ export default function ProductsPage() {
         )
       );
       setProducts((prev) => prev.map((p) => selected.has(p.id) ? { ...p, is_active: false, is_draft: true } : p));
-      toast.success(`${selected.size} products deactivated`);
-      setSelected(new Set());
-    } catch { toast.error("Bulk deactivation failed"); }
+      toastRef.current.success(`${selected.size} products deactivated`);
+    } catch { toastRef.current.error("Bulk deactivation failed"); }
     finally { setBulkLoading(false); }
   }
 
@@ -122,9 +131,8 @@ export default function ProductsPage() {
         Array.from(selected).map((id) => authFetch(`/products/${id}`, { method: "DELETE" }))
       );
       setProducts((prev) => prev.filter((p) => !selected.has(p.id)));
-      toast.success(`${selected.size} products deleted`);
-      setSelected(new Set());
-    } catch { toast.error("Bulk delete failed"); }
+      toastRef.current.success(`${selected.size} products deleted`);
+    } catch { toastRef.current.error("Bulk delete failed"); }
     finally { setBulkLoading(false); }
   }
 
@@ -163,8 +171,8 @@ export default function ProductsPage() {
         <div>
           <h1 className="text-lg font-bold text-zinc-900">Products</h1>
           <p className="text-xs text-zinc-500">
-            {products.length} product{products.length !== 1 ? "s" : ""}
-            {filteredProducts.length < products.length && ` (${filteredProducts.length} shown)`}
+            {total} product{total !== 1 ? "s" : ""}
+            {filteredProducts.length < total && ` (page ${page} of ${totalPages})`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -413,6 +421,60 @@ export default function ProductsPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Pagination */}
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-zinc-500">
+            Page {page} of {totalPages} ({total} total)
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setPage(1)}
+              disabled={page === 1}
+              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ChevronsLeft className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => {
+              if (pg < page - 2 || pg > page + 2) return null;
+              return (
+                <button
+                  key={pg}
+                  onClick={() => setPage(pg)}
+                  className={cn(
+                    "w-8 h-8 rounded-lg text-sm font-medium transition-all",
+                    pg === page ? "bg-zinc-900 text-white" : "text-zinc-500 hover:bg-zinc-100"
+                  )}
+                >
+                  {pg}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setPage(totalPages)}
+              disabled={page === totalPages}
+              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ChevronsRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
     </div>
