@@ -97,7 +97,6 @@ router.use(storeBundlesRouter);
 router.use(bundlesRouter);
 router.use(bundlesStoreRouter);
 router.use(cartsRouter);
-router.use(couponsRouter);
 router.use(webhooksRouter);
 router.use(shippingRouter);
 router.use(influencersRouter);

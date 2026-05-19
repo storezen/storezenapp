@@ -107,7 +107,7 @@ export async function enqueue(item: Omit<QueueItem, "id">): Promise<void> {
 
   // Push to Redis for fast processing
   if (redis?.status === "ready") {
-    await redis.rpush(QUEUE_KEY, payload).catch(() => {});
+    await redis.rpush(QUEUE_KEY, payload).catch((err) => logger.error({ err }, "Notification enqueue failed"));
   }
 }
 
@@ -252,7 +252,7 @@ async function deliver(item: QueueItem): Promise<void> {
 
     const u = updated[0];
     if (u && u.retryCount! < u.maxRetries! && redis?.status === "ready") {
-      await redis.rpush(QUEUE_KEY, JSON.stringify(item)).catch(() => {});
+      await redis.rpush(QUEUE_KEY, JSON.stringify(item)).catch((err) => logger.error({ err }, "Notification requeue failed"));
     }
 
     logger.error({ err, id: item.id, channel: item.channel, took: Date.now() - start }, "notification delivery failed");

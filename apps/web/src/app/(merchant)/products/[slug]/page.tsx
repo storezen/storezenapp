@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, PackageX } from "lucide-react";
 import { useOptionalPublicStore } from "@/contexts/PublicStoreContext";
@@ -10,14 +11,15 @@ import { useCart } from "@/hooks/use-cart";
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed";
 import { authFetch } from "@/lib/api";
 import type { Product, ProductVariant, ProductReview, RatingStats } from "@/types";
-import { ProductImageGallery } from "@/components/product/ProductImageGallery";
 import { ProductInfo } from "@/components/product/ProductInfo";
-import { ProductTabs } from "@/components/product/ProductTabs";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductGridSkeleton } from "@/components/ProductGridSkeleton";
-import { StickyAddToCart } from "@/components/product/StickyAddToCart";
-import { FrequentlyBoughtTogether } from "@/components/product/FrequentlyBoughtTogether";
 import { Button } from "@/components/ui/button";
+
+const ProductImageGallery = dynamic(() => import("@/components/product/ProductImageGallery").then(m => ({ default: m.ProductImageGallery })), { ssr: false });
+const ProductTabs = dynamic(() => import("@/components/product/ProductTabs").then(m => ({ default: m.ProductTabs })), { ssr: false });
+const StickyAddToCart = dynamic(() => import("@/components/product/StickyAddToCart").then(m => ({ default: m.StickyAddToCart })), { ssr: false });
+const FrequentlyBoughtTogether = dynamic(() => import("@/components/product/FrequentlyBoughtTogether").then(m => ({ default: m.FrequentlyBoughtTogether })), { ssr: false });
 import { Skeleton } from "@/components/ui/skeleton";
 import { listPublicProducts } from "@/services/catalog.service";
 import { trackViewProduct } from "@/lib/analytics";

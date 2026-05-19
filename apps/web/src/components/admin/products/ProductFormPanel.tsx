@@ -261,6 +261,34 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
     [cols, draft.collectionIds],
   );
 
+  const handleTabClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const id = e.currentTarget.dataset.tab as Tab;
+    if (id) setTab(id);
+  }, []);
+  const handleDraftField = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const field = e.currentTarget.dataset.field as keyof Draft;
+    if (field) setDraft((d) => ({ ...d, [field]: e.target.value }));
+  }, []);
+  const handleDraftCheck = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const field = e.currentTarget.dataset.field as keyof Draft;
+    if (field) setDraft((d) => ({ ...d, [field]: e.target.checked }));
+  }, []);
+  const handleDraftRadioActive = useCallback(() => setDraft((d) => ({ ...d, isDraft: false })), []);
+  const handleDraftRadioDraft = useCallback(() => setDraft((d) => ({ ...d, isDraft: true })), []);
+  const handleDraftImages = useCallback((images: string[]) => setDraft((d) => ({ ...d, images })), []);
+  const handleDraftVariants = useCallback((v: string) => setDraft((d) => ({ ...d, variantsJson: v })), []);
+  const handleDraftTags = useCallback((tags: string) => setDraft((d) => ({ ...d, tags })), []);
+  const handleCollectionToggle = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const id = e.currentTarget.dataset.collectionId!;
+    const checked = e.currentTarget.checked;
+    setDraft((d) => ({
+      ...d,
+      collectionIds: checked
+        ? [...d.collectionIds, id]
+        : d.collectionIds.filter((x) => x !== id),
+    }));
+  }, []);
+
   return (
     <form onSubmit={onSubmit} className="flex min-h-0 flex-col gap-4 lg:flex-row">
       <div className="min-w-0 flex-1 space-y-3">
@@ -269,7 +297,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              data-tab={t.id}
+              onClick={handleTabClick}
               className={cn(
                 "shrink-0 rounded-md px-3 py-2.5 text-[12px] font-semibold sm:px-2.5 sm:py-1.5",
                 tab === t.id ? "bg-zinc-800 text-zinc-100 shadow-sm" : "text-zinc-400 active:text-zinc-100 hover:text-zinc-300",
@@ -285,7 +314,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
             <label className="text-[11px] font-medium text-zinc-400">Title</label>
             <Input
               value={draft.name}
-              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              data-field="name"
+              onChange={handleDraftField}
               required
               className="text-sm"
             />
@@ -293,13 +323,15 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
             <textarea
               className="min-h-[100px] w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-2 text-[12px] text-zinc-300"
               value={draft.description}
-              onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+              data-field="description"
+              onChange={handleDraftField}
               placeholder="Describe the product. Line breaks are kept on the product page."
             />
             <label className="text-[11px] font-medium text-zinc-400">Product type</label>
             <Input
               value={draft.productType}
-              onChange={(e) => setDraft((d) => ({ ...d, productType: e.target.value }))}
+              data-field="productType"
+              onChange={handleDraftField}
               placeholder="e.g. Accessory, Smartwatch"
             />
           </section>
@@ -309,7 +341,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
           <section className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
             <MediaUploader
               urls={draft.images}
-              onChange={(images) => setDraft((d) => ({ ...d, images }))}
+              onChange={handleDraftImages}
             />
           </section>
         )}
@@ -322,7 +354,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                 type="number"
                 required
                 value={draft.price}
-                onChange={(e) => setDraft((d) => ({ ...d, price: e.target.value }))}
+                data-field="price"
+                onChange={handleDraftField}
               />
             </div>
             <div>
@@ -330,7 +363,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <Input
                 type="number"
                 value={draft.salePrice}
-                onChange={(e) => setDraft((d) => ({ ...d, salePrice: e.target.value }))}
+                data-field="salePrice"
+                onChange={handleDraftField}
                 placeholder="Was"
               />
             </div>
@@ -339,7 +373,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <Input
                 type="number"
                 value={draft.costPrice}
-                onChange={(e) => setDraft((d) => ({ ...d, costPrice: e.target.value }))}
+                data-field="costPrice"
+                onChange={handleDraftField}
                 placeholder="Your cost"
               />
             </div>
@@ -353,7 +388,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                 type="checkbox"
                 className="h-3.5 w-3.5"
                 checked={draft.trackInventory}
-                onChange={(e) => setDraft((d) => ({ ...d, trackInventory: e.target.checked }))}
+                data-field="trackInventory"
+                onChange={handleDraftCheck}
               />
               Track inventory
             </label>
@@ -362,7 +398,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <Input
                 type="number"
                 value={draft.stock}
-                onChange={(e) => setDraft((d) => ({ ...d, stock: e.target.value }))}
+                data-field="stock"
+                onChange={handleDraftField}
                 disabled={!draft.trackInventory}
               />
             </div>
@@ -370,7 +407,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <label className="text-[11px] font-medium text-zinc-400">SKU (optional)</label>
               <Input
                 value={draft.sku}
-                onChange={(e) => setDraft((d) => ({ ...d, sku: e.target.value }))}
+                data-field="sku"
+                onChange={handleDraftField}
                 placeholder="e.g. ZVK-BLK-001"
               />
             </div>
@@ -378,7 +416,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <label className="text-[11px] font-medium text-zinc-400">Barcode / UPC</label>
               <Input
                 value={draft.barcode}
-                onChange={(e) => setDraft((d) => ({ ...d, barcode: e.target.value }))}
+                data-field="barcode"
+                onChange={handleDraftField}
                 placeholder="e.g. 012345678901"
               />
             </div>
@@ -387,14 +426,15 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <Input
                 type="number"
                 value={draft.lowStock}
-                onChange={(e) => setDraft((d) => ({ ...d, lowStock: e.target.value }))}
+                data-field="lowStock"
+                onChange={handleDraftField}
               />
             </div>
             <div className="border-t border-zinc-800 pt-3">
               <p className="mb-2 text-[11px] font-semibold text-zinc-400">Product variants</p>
               <VariantMatrixBuilder
                 value={draft.variantsJson}
-                onChange={(v) => setDraft((d) => ({ ...d, variantsJson: v }))}
+                onChange={handleDraftVariants}
                 basePrice={draft.price}
                 baseStock={draft.stock}
               />
@@ -407,18 +447,20 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
             <label className="text-[11px] font-medium text-zinc-400">Vendor</label>
             <Input
               value={draft.vendor}
-              onChange={(e) => setDraft((d) => ({ ...d, vendor: e.target.value }))}
+              data-field="vendor"
+              onChange={handleDraftField}
               placeholder="Your brand or supplier"
             />
             <label className="text-[11px] font-medium text-zinc-400">Category (storefront filter)</label>
             <Input
               value={draft.category}
-              onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
+              data-field="category"
+              onChange={handleDraftField}
             />
             <label className="text-[11px] font-medium text-zinc-400">Tags</label>
             <TagInput
               value={draft.tags}
-              onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
+              onChange={handleDraftTags}
               suggestions={tagSuggestions}
             />
             <p className="text-[11px] font-medium text-zinc-400">Collections (manual only)</p>
@@ -432,14 +474,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                       type="checkbox"
                       className="h-3.5 w-3.5"
                       checked={c.checked}
-                      onChange={() => {
-                        setDraft((d) => ({
-                          ...d,
-                          collectionIds: c.checked
-                            ? d.collectionIds.filter((x) => x !== c.id)
-                            : [...d.collectionIds, c.id],
-                        }));
-                      }}
+                      data-collection-id={c.id}
+                      onChange={handleCollectionToggle}
                     />
                     {c.name}
                   </li>
@@ -457,7 +493,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                 type="radio"
                 className="h-3.5 w-3.5"
                 checked={!draft.isDraft}
-                onChange={() => setDraft((d) => ({ ...d, isDraft: false }))}
+                onChange={handleDraftRadioActive}
               />
               Active (on your store)
             </label>
@@ -466,7 +502,7 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                 type="radio"
                 className="h-3.5 w-3.5"
                 checked={draft.isDraft}
-                onChange={() => setDraft((d) => ({ ...d, isDraft: true }))}
+                onChange={handleDraftRadioDraft}
               />
               Draft (not visible to shoppers)
             </label>
@@ -475,7 +511,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
                 type="checkbox"
                 className="h-3.5 w-3.5"
                 checked={draft.isFeatured}
-                onChange={(e) => setDraft((d) => ({ ...d, isFeatured: e.target.checked }))}
+                data-field="isFeatured"
+                onChange={handleDraftCheck}
               />
               Feature on home (where your theme allows)
             </label>
@@ -484,7 +521,8 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <Input
                 type="datetime-local"
                 value={draft.publishAt}
-                onChange={(e) => setDraft((d) => ({ ...d, publishAt: e.target.value }))}
+                data-field="publishAt"
+                onChange={handleDraftField}
                 className="mt-0.5 text-xs"
               />
               <p className="mt-0.5 text-[10px] text-zinc-500">Product will auto-publish at this date</p>
@@ -498,13 +536,15 @@ export function ProductFormPanel({ mode, product, tagSuggestions, onCancel, onSa
               <Input
                 placeholder="Page title (meta)"
                 value={draft.metaTitle}
-                onChange={(e) => setDraft((d) => ({ ...d, metaTitle: e.target.value }))}
+                data-field="metaTitle"
+                onChange={handleDraftField}
               />
               <textarea
                 className="min-h-[72px] w-full rounded-md border border-zinc-800 bg-zinc-900/60 p-2 text-[12px] text-zinc-300"
                 placeholder="Short description for Google / social"
                 value={draft.metaDesc}
-                onChange={(e) => setDraft((d) => ({ ...d, metaDesc: e.target.value }))}
+                data-field="metaDesc"
+                onChange={handleDraftField}
               />
             </div>
             <SeoPreview title={draft.metaTitle || draft.name} description={draft.metaDesc} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Heart, Minus, Plus, Star, Truck, Wallet, ShieldCheck, Zap, RotateCcw, MessageCircle, ShoppingCart } from "lucide-react";
 import type { Product, ProductVariant } from "@/types";
@@ -64,6 +64,12 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
     toast.productAdded();
   }
 
+  const handleToggleWishlist = useCallback(() => toggle(product.id), [toggle, product.id]);
+  const handleOpenQuickOrder = useCallback(() => setQuickOrderOpen(true), []);
+  const handleCloseQuickOrder = useCallback(() => setQuickOrderOpen(false), []);
+  const handleDecreaseQty = useCallback(() => setQty((q) => Math.max(1, q - 1)), []);
+  const handleIncreaseQty = useCallback(() => setQty((q) => q + 1), []);
+
   const categoryLabel = (product.category || "General").trim() || "General";
 
   return (
@@ -73,9 +79,9 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
         <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-400">{categoryLabel}</p>
         <button
           type="button"
-          onClick={() => toggle(product.id)}
+          onClick={handleToggleWishlist}
           className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-full border transition-all",
+            "flex h-8 w-8 items-center justify-center rounded-full border transition-all p-1.5 -m-1.5",
             inWishlist
               ? "border-red-200 bg-red-50 text-red-500"
               : "border-zinc-200 text-zinc-400 hover:border-zinc-300 hover:text-zinc-600",
@@ -213,7 +219,7 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
           <button
             type="button"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 transition-all hover:bg-white hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-            onClick={() => setQty((q) => Math.max(1, q - 1))}
+            onClick={handleDecreaseQty}
             disabled={qty <= 1}
             aria-label="Decrease quantity"
           >
@@ -223,7 +229,7 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
           <button
             type="button"
             className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 transition-all hover:bg-zinc-900 hover:text-white"
-            onClick={() => setQty((q) => q + 1)}
+            onClick={handleIncreaseQty}
             aria-label="Increase quantity"
           >
             <Plus className="h-4 w-4" strokeWidth={2.5} />
@@ -238,7 +244,7 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
           size="xl"
           className="h-14 w-full rounded-xl bg-emerald-600 text-[15px] font-bold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-500 hover:shadow-xl"
           disabled={outOfStock}
-          onClick={() => setQuickOrderOpen(true)}
+          onClick={handleOpenQuickOrder}
         >
           {outOfStock ? (
             "Out of Stock"
@@ -299,7 +305,7 @@ export function ProductInfo({ product, variantList, selected, selVariantId, onSe
       {/* Quick Order Modal */}
       <QuickOrderModal
         open={quickOrderOpen}
-        onClose={() => setQuickOrderOpen(false)}
+        onClose={handleCloseQuickOrder}
         product={{
           id: product.id,
           name: selected ? `${product.name} (${selected?.name})` : product.name,

@@ -94,6 +94,7 @@ export function DataTableRow({ children, onRowClick, className }: RowProps) {
           : undefined
       }
       tabIndex={onRowClick ? 0 : undefined}
+      role={onRowClick ? "button" : undefined}
     >
       {children}
     </tr>
@@ -111,12 +112,24 @@ export function DataTableTd({ children, className, align, onClick }: TdProps) {
   return (
     <td
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick(e as unknown as React.MouseEvent<HTMLTableCellElement>);
+              }
+            }
+          : undefined
+      }
       className={cn(
         "px-3 py-2 align-middle first:pl-4 last:pr-4",
         align === "right" && "text-right tabular-nums",
         align === "center" && "text-center",
         className,
       )}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
     >
       {children}
     </td>

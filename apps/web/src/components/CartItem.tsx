@@ -7,7 +7,7 @@ export function CartItem({ item, onPlus, onMinus, onRemove }: { item: Item; onPl
     <div className="flex gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-100">
         {item.image ? (
-          <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+          <img src={item.image} alt={item.name} className="h-full w-full object-cover" loading="lazy" />
         ) : null}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between">

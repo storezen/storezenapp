@@ -1,5 +1,3 @@
-"use client";
-
 import { cn } from "@/lib/utils";
 
 type SkeletonProps = {
@@ -13,13 +11,14 @@ export function Skeleton({ className }: SkeletonProps) {
         "animate-pulse rounded-xl bg-gradient-to-r from-zinc-100 via-zinc-50 to-zinc-100 bg-[length:400%_100%] dark:from-zinc-800 dark:via-zinc-700 dark:to-zinc-800",
         className,
       )}
+      aria-hidden="true"
     />
   );
 }
 
 export function ProductCardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-zinc-100 bg-white">
+    <div className="overflow-hidden rounded-2xl border border-zinc-100 bg-white" aria-hidden="true">
       <Skeleton className="aspect-square w-full rounded-none" />
       <div className="space-y-2.5 p-4">
         <Skeleton className="h-4 w-3/4 rounded-lg" />
@@ -36,7 +35,7 @@ export function ProductCardSkeleton() {
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-hidden="true">
       {Array.from({ length: count }).map((_, i) => (
         <ProductCardSkeleton key={i} />
       ))}
@@ -46,7 +45,7 @@ export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
 
 export function ProductDetailSkeleton() {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-6 lg:grid-cols-2" aria-hidden="true">
       <Skeleton className="aspect-square rounded-2xl" />
       <div className="space-y-4">
         <Skeleton className="h-4 w-24" />
@@ -62,7 +61,7 @@ export function ProductDetailSkeleton() {
 
 export function HomePageSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" aria-hidden="true">
       <div className="space-y-4">
         <Skeleton className="h-56 w-full rounded-2xl" />
         <div className="grid grid-cols-4 gap-2">
@@ -85,7 +84,7 @@ export function HomePageSkeleton() {
 
 export function CartSkeleton() {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" aria-hidden="true">
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="flex gap-3 rounded-2xl border border-zinc-100 p-3">
           <Skeleton className="h-20 w-20 shrink-0 rounded-xl" />
@@ -102,7 +101,7 @@ export function CartSkeleton() {
 
 export function OrderSkeleton() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-hidden="true">
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="rounded-2xl border border-zinc-100 p-4">
           <div className="flex items-center justify-between">

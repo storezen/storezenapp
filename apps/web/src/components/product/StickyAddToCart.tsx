@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Heart, Minus, Plus, ShoppingCart, Zap, MessageCircle, ChevronUp, ChevronDown } from "lucide-react";
@@ -53,6 +53,12 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
     router.push("/checkout");
   }
 
+  const handleToggleWishlist = useCallback(() => toggle(product.id), [toggle, product.id]);
+  const handleCollapse = useCallback(() => setExpanded(false), []);
+  const handleToggleExpand = useCallback(() => setExpanded((e) => !e), []);
+  const handleDecreaseQty = useCallback(() => onQtyChange(Math.max(1, qty - 1)), [onQtyChange, qty]);
+  const handleIncreaseQty = useCallback(() => onQtyChange(qty + 1), [onQtyChange, qty]);
+
   const productName = selected ? `${product.name} (${selected.name})` : product.name;
 
   return (
@@ -66,7 +72,7 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-              onClick={() => setExpanded(false)}
+              onClick={handleCollapse}
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -80,8 +86,8 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
                 <h3 className="text-base font-bold text-zinc-900">Product Details</h3>
                 <button
                   type="button"
-                  onClick={() => setExpanded(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                  onClick={handleCollapse}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 p-1.5 -m-1.5"
                 >
                   <ChevronDown className="h-4 w-4" strokeWidth={2} />
                 </button>
@@ -164,8 +170,8 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
           <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-50 p-0.5">
             <button
               type="button"
-              onClick={() => onQtyChange(Math.max(1, qty - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white hover:text-zinc-900"
+              onClick={handleDecreaseQty}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white hover:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 p-1.5 -m-1.5"
               aria-label="Decrease"
             >
               <Minus className="h-3 w-3" strokeWidth={2.5} />
@@ -173,9 +179,9 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
             <span className="w-7 text-center text-[13px] font-bold tabular-nums text-zinc-900">{qty}</span>
             <button
               type="button"
-              onClick={() => onQtyChange(qty + 1)}
+              onClick={handleIncreaseQty}
               disabled={qty >= stock}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-white disabled:opacity-30"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-white disabled:opacity-30 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 p-1.5 -m-1.5"
               aria-label="Increase"
             >
               <Plus className="h-3 w-3" strokeWidth={2.5} />
@@ -213,7 +219,7 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
           {/* Wishlist */}
           <button
             type="button"
-            onClick={() => toggle(product.id)}
+            onClick={handleToggleWishlist}
             className={cn(
               "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-all",
               inWishlist ? "border-red-200 bg-red-50 text-red-500" : "border-zinc-200 text-zinc-400",
@@ -226,7 +232,7 @@ export function StickyAddToCart({ product, selected, stock, price, qty, onQtyCha
           {/* Expand details */}
           <button
             type="button"
-            onClick={() => setExpanded(!expanded)}
+            onClick={handleToggleExpand}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-200 text-zinc-400 transition-colors hover:border-zinc-300 hover:text-zinc-600"
             aria-label="View details"
           >

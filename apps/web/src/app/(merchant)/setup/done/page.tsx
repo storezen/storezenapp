@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   CheckCircle2,
   ExternalLink,
@@ -44,12 +43,7 @@ export default function DonePage() {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5, ease: [0.34, 1.56, 0.64, 1] }}
-      className="text-center"
-    >
+    <div className="text-center animate-fade-scale-in">
       <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
         <CheckCircle2 className="h-8 w-8 text-emerald-600" />
       </div>
@@ -134,6 +128,6 @@ export default function DonePage() {
           ))}
         </ul>
       </div>
-    </motion.div>
+    </div>
   );
 }

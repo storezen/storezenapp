@@ -154,6 +154,7 @@ export function getStateLabel(state: OrderState): string {
     [ORDER_STATES.OUT_FOR_DELIVERY]: "Out for Delivery",
     [ORDER_STATES.DELIVERED]: "Delivered",
     [ORDER_STATES.CANCELLED]: "Cancelled",
+    [ORDER_STATES.REFUNDED]: "Refunded",
     [ORDER_STATES.RETURNED]: "Returned",
   };
   return labels[state] || state;

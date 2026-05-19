@@ -29,6 +29,10 @@ export function ProductImageGallery({ images, alt, className }: Props) {
     setActive((a) => (a === imgs.length - 1 ? 0 : a + 1));
   }, [imgs.length]);
 
+  const handleOpenLightbox = useCallback(() => setLightbox(true), []);
+  const handleCloseLightbox = useCallback(() => { setLightbox(false); setPinchScale(1); setPanPos({ x: 0, y: 0 }); }, []);
+  const handleKeyDownLightbox = useCallback((e: React.KeyboardEvent) => { if (e.key === "Escape") { setLightbox(false); setPinchScale(1); setPanPos({ x: 0, y: 0 }); } }, []);
+
   // Touch swipe detection
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -113,8 +117,8 @@ export function ProductImageGallery({ images, alt, className }: Props) {
           {/* Zoom in button */}
           <button
             type="button"
-            onClick={() => setLightbox(true)}
-            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-zinc-600 shadow-sm backdrop-blur-sm transition-all hover:bg-white hover:text-zinc-900 opacity-0 group-hover:opacity-100 lg:opacity-100"
+            onClick={handleOpenLightbox}
+            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-zinc-600 shadow-sm backdrop-blur-sm transition-all hover:bg-white hover:text-zinc-900 opacity-0 group-hover:opacity-100 lg:opacity-100 p-1 -m-1"
             aria-label="View fullscreen"
           >
             <ZoomIn className="h-4 w-4" strokeWidth={2} />
@@ -172,7 +176,7 @@ export function ProductImageGallery({ images, alt, className }: Props) {
               <button
                 type="button"
                 onClick={prev}
-                className="absolute left-2 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-sm backdrop-blur-sm transition-all hover:bg-white hover:text-zinc-900 lg:flex"
+                className="absolute left-2 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-sm backdrop-blur-sm transition-all hover:bg-white hover:text-zinc-900 lg:flex p-1 -m-1"
                 aria-label="Previous image"
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={2.5} />
@@ -180,7 +184,7 @@ export function ProductImageGallery({ images, alt, className }: Props) {
               <button
                 type="button"
                 onClick={next}
-                className="absolute right-2 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-sm backdrop-blur-sm transition-all hover:bg-white hover:text-zinc-900 lg:flex"
+                className="absolute right-2 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow-sm backdrop-blur-sm transition-all hover:bg-white hover:text-zinc-900 lg:flex p-1 -m-1"
                 aria-label="Next image"
               >
                 <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
@@ -213,7 +217,7 @@ export function ProductImageGallery({ images, alt, className }: Props) {
                     : "border-zinc-200 hover:border-zinc-300",
                 )}
               >
-                <img src={src} alt={`${alt} ${i + 1} thumbnail`} className="h-full w-full object-cover" draggable={false} />
+                <img src={src} alt={`${alt} ${i + 1} thumbnail`} className="h-full w-full object-cover" draggable={false} loading="lazy" />
               </button>
             ))}
           </div>
@@ -228,12 +232,17 @@ export function ProductImageGallery({ images, alt, className }: Props) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[70] flex items-center justify-center bg-zinc-900 backdrop-blur-sm"
-            onClick={() => { setLightbox(false); setPinchScale(1); setPanPos({ x: 0, y: 0 }); }}
+            onClick={handleCloseLightbox}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Product image"
+            onKeyDown={handleKeyDownLightbox}
+            tabIndex={-1}
           >
             <motion.button
               type="button"
-              onClick={() => { setLightbox(false); setPinchScale(1); setPanPos({ x: 0, y: 0 }); }}
-              className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20 z-10"
+              onClick={handleCloseLightbox}
+              className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20 z-10 focus:outline-none focus:ring-2 focus:ring-white/50"
               aria-label="Close"
             >
               <X className="h-5 w-5" strokeWidth={2} />
@@ -242,38 +251,23 @@ export function ProductImageGallery({ images, alt, className }: Props) {
             {/* Lightbox images */}
             <motion.div
               className="relative w-full h-full max-w-none flex items-center justify-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={active}
-                  src={imgs[active]}
-                  alt={alt}
-                  className="max-h-[85vh] max-w-[95vw] rounded-2xl object-contain select-none"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ type: "spring", damping: 25 }}
-                  draggable={false}
-                />
-              </AnimatePresence>
-            </motion.div>
-
+            onClick={(e) => e.stopPropagation()}
+          >
             {imgs.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); prev(); }}
-                  className="absolute left-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-                  aria-label="Previous"
+                  className="absolute left-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50"
+                  aria-label="Previous image"
                 >
                   <ChevronLeft className="h-6 w-6" strokeWidth={2} />
                 </button>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); next(); }}
-                  className="absolute right-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-                  aria-label="Next"
+                  className="absolute right-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50"
+                  aria-label="Next image"
                 >
                   <ChevronRight className="h-6 w-6" strokeWidth={2} />
                 </button>
@@ -284,14 +278,16 @@ export function ProductImageGallery({ images, alt, className }: Props) {
                       key={i}
                       onClick={() => setActive(i)}
                       className={cn(
-                        "h-2 rounded-full transition-all",
+                        "h-2 rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-white/50",
                         i === active ? "w-6 bg-white" : "w-2 bg-white/40 hover:bg-white/60",
                       )}
+                      aria-label={`Image ${i + 1}`}
                     />
                   ))}
                 </div>
               </>
             )}
+          </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

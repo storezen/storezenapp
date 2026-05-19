@@ -24,7 +24,7 @@ export interface TrackEventInput {
 export async function trackEvent(input: TrackEventInput): Promise<void> {
   const payload = JSON.stringify(input);
   if (redis?.status === "ready") {
-    await redis.rpush("analytics:queue", payload).catch(() => {});
+    await redis.rpush("analytics:queue", payload).catch((err) => logger.error({ err }, "Analytics enqueue failed"));
     return;
   }
   await insertEvents([input]).catch((err) =>
@@ -104,6 +104,7 @@ export async function rollupDaily(storeId: string): Promise<void> {
     let addToCarts = 0;
     let checkouts = 0;
     for (const e of events) {
+      if (!e.sessionId) continue;
       if (e.eventType === "page_view") sessions.add(e.sessionId);
       if (e.eventType === "product_view") { sessions.add(e.sessionId); productViews += e.count; }
       if (e.eventType === "add_to_cart") { sessions.add(e.sessionId); addToCarts += e.count; }

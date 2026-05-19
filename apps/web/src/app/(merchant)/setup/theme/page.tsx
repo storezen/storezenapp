@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { Check, ArrowRight, Sparkles } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -47,7 +46,7 @@ export default function ThemePage() {
   });
 
   return (
-    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
+    <div className="animate-fade-slide-in">
       <div className="mb-8 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
           <Sparkles className="h-6 w-6 text-emerald-600" />
@@ -105,6 +104,6 @@ export default function ThemePage() {
           Skip theme selection
         </button>
       </p>
-    </motion.div>
+    </div>
   );
 }

@@ -224,8 +224,8 @@ export default function OrderDetailPage() {
               <h2 className="font-bold tracking-tight text-zinc-900">Items ({order.items?.length})</h2>
             </div>
             <div className="divide-y divide-zinc-100">
-              {order.items?.map((item, index) => (
-                <div key={index} className="flex items-center gap-4 px-6 py-4">
+              {order.items?.map((item) => (
+                <div key={item.product_id || item.name} className="flex items-center gap-4 px-6 py-4">
                   <div className="w-14 h-14 bg-zinc-100 rounded-lg overflow-hidden flex-shrink-0">
                     {item.image ? (
                       <img src={item.image} alt={item.name} className="w-full h-full object-cover" />

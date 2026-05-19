@@ -7,6 +7,7 @@
   - `pnpm db:seed` — seed after fresh migration
 - **Build**: `pnpm build:web` (web only) or `pnpm build` (full monorepo)
 - **Dev**: `pnpm dev:web` (port 3001) or `pnpm dev:all` (api + web parallel)
+- **Test**: `pnpm --filter web test` — runs 17+ unit tests across Button, Badge, Skeleton, TagInput (vitest + React Testing Library + jsdom)
 - **Database diagnostics**: `GET /api/health/db` — shows tables, columns, migrations, admin status
 - **Admin recovery**: `POST /api/auth/admin/ensure` — re-runs `ensureAdminUser()` (safe, idempotent)
 - **Deploy**: `curl -X POST https://api.render.com/deploy/srv-d850bi3tqb8s73flv2tg?key=Aee4xz0clBQ` (API) or `curl -X POST https://api.render.com/deploy/srv-d850lmrrjlhs73diop50?key=oYoRp6nMx6I` (Web)

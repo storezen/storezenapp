@@ -63,7 +63,7 @@ export async function loginController(req: Request, res: Response) {
       ip,
       time: new Date().toISOString(),
       storeName: (result.user as any)?.storeName,
-    }).catch(() => {});
+    }).catch((err) => logger.error({ err }, "Login alert email failed"));
 
     return res.json(result);
   } catch (error: any) {
@@ -74,7 +74,7 @@ export async function loginController(req: Request, res: Response) {
       const email = req.body.email?.toLowerCase() ?? "unknown";
       const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
       const bfKey = `login:${email}:${ip}`;
-      recordFailedAttempt(bfKey).catch(() => {});
+      recordFailedAttempt(bfKey).catch((err) => logger.error({ err }, "Failed to record brute force attempt"));
       return res.status(401).json({ error: msg });
     }
     if (msg === "Email not verified") {
@@ -107,7 +107,7 @@ export async function adminLoginController(req: Request, res: Response) {
     if (msg === "Invalid email or password") {
       const email = req.body.email?.toLowerCase() ?? "unknown";
       const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
-      recordFailedAttempt(`admin-login:${email}:${ip}`).catch(() => {});
+      recordFailedAttempt(`admin-login:${email}:${ip}`).catch((err) => logger.error({ err }, "Failed to record admin brute force attempt"));
       return res.status(401).json({ error: msg });
     }
     return res.status(500).json({ error: msg });
@@ -118,10 +118,10 @@ export async function logoutController(req: Request, res: Response) {
   try {
     // Blacklist the current JWT so it can't be used again
     if (req.tokenJti) {
-      await blacklistToken(req.tokenJti).catch(() => {});
+      await blacklistToken(req.tokenJti).catch((err) => logger.error({ err }, "Token blacklist failed"));
     }
     if (req.user?.id) {
-      await revokeAllUserRefreshTokens(req.user.id).catch(() => {});
+      await revokeAllUserRefreshTokens(req.user.id).catch((err) => logger.error({ err }, "Revoke refresh tokens failed"));
     }
     const cookies = clearAuthCookies();
     for (const [name, val, opts] of cookies) {
@@ -191,7 +191,7 @@ export async function forgotPasswordController(req: Request, res: Response) {
     const result = await requestPasswordReset(email.toLowerCase());
     return res.json(result);
   } catch {
-    recordFailedAttempt(bfKey).catch(() => {});
+    recordFailedAttempt(bfKey).catch((err) => logger.error({ err }, "Failed to record brute force in password reset"));
     return res.status(500).json({ error: "Failed to start password reset" });
   }
 }

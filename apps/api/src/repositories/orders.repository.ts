@@ -2,6 +2,8 @@ import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { parseVariantsJson } from "../lib/variants";
 import { db, couponsTable, ordersTable, productsTable } from "../db";
 
+type TxOrDb = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
+
 type OrderFilters = {
   status?: string;
   search?: string;
@@ -11,8 +13,9 @@ type OrderFilters = {
 
 const DEFAULT_PAGE_SIZE = 20;
 
-export async function createOrder(data: typeof ordersTable.$inferInsert) {
-  const [order] = await db.insert(ordersTable).values(data).returning();
+export async function createOrder(data: typeof ordersTable.$inferInsert, tx?: TxOrDb) {
+  const c = tx ?? db;
+  const [order] = await c.insert(ordersTable).values(data).returning();
   return order;
 }
 
@@ -115,37 +118,41 @@ export async function getOrderStats(storeId: string) {
   };
 }
 
-export async function findProductsByIds(storeId: string, ids: string[]) {
+export async function findProductsByIds(storeId: string, ids: string[], tx?: TxOrDb) {
   if (ids.length === 0) return [];
-  return db
+  const c = tx ?? db;
+  return c
     .select()
     .from(productsTable)
     .where(and(eq(productsTable.storeId, storeId), inArray(productsTable.id, ids)));
 }
 
-export async function reduceProductStock(productId: string, qty: number) {
-  await db
+export async function reduceProductStock(productId: string, qty: number, tx?: TxOrDb) {
+  const c = tx ?? db;
+  await c
     .update(productsTable)
     .set({ stock: sql`greatest(${productsTable.stock} - ${qty}, 0)` })
     .where(eq(productsTable.id, productId));
 }
 
-export async function reduceProductOrVariantStock(productId: string, qty: number, variantId?: string | null) {
-  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
+export async function reduceProductOrVariantStock(productId: string, qty: number, variantId?: string | null, tx?: TxOrDb) {
+  const c = tx ?? db;
+  const [product] = await c.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
   if (!product) return;
   const list = parseVariantsJson(product.variants);
   if (variantId && list.length > 0) {
     const next = list.map((v) =>
       v.id === variantId ? { ...v, stock: Math.max(0, (v.stock ?? 0) - qty) } : v,
     );
-    await db.update(productsTable).set({ variants: next }).where(eq(productsTable.id, productId));
+    await c.update(productsTable).set({ variants: next }).where(eq(productsTable.id, productId));
     return;
   }
-  await reduceProductStock(productId, qty);
+  await reduceProductStock(productId, qty, c);
 }
 
-export async function findValidCoupon(storeId: string, code: string) {
-  const [coupon] = await db
+export async function findValidCoupon(storeId: string, code: string, tx?: TxOrDb) {
+  const c = tx ?? db;
+  const [coupon] = await c
     .select()
     .from(couponsTable)
     .where(and(eq(couponsTable.storeId, storeId), eq(couponsTable.code, code), eq(couponsTable.isActive, true)))
@@ -153,8 +160,9 @@ export async function findValidCoupon(storeId: string, code: string) {
   return coupon ?? null;
 }
 
-export async function incrementCouponUsedCount(couponId: string) {
-  await db
+export async function incrementCouponUsedCount(couponId: string, tx?: TxOrDb) {
+  const c = tx ?? db;
+  await c
     .update(couponsTable)
     .set({ usedCount: sql`${couponsTable.usedCount} + 1` })
     .where(eq(couponsTable.id, couponId));

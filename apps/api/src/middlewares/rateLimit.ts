@@ -1,5 +1,6 @@
 import rateLimit from "express-rate-limit";
 import Redis from "ioredis";
+import { logger } from "../lib/logger";
 
 interface Store {
   init?: (options: unknown) => void;
@@ -19,7 +20,7 @@ function createRedisStore(): Store | undefined {
     connectTimeout: 2000,
     retryStrategy: () => null,
   });
-  client.connect().catch(() => {});
+  client.connect().catch((err) => logger.error({ err }, "Rate-limit Redis connect failed"));
 
   const windowMs = 15 * 60 * 1000;
 

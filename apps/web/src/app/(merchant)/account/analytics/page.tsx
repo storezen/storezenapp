@@ -122,7 +122,7 @@ export default function AnalyticsPage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Auto-refresh on Socket.IO events
+  // Socket.IO auto-refresh
   useEffect(() => {
     if (!on) return;
     const unsub = on("activity_feed", () => fetchData());

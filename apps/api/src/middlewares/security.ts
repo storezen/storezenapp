@@ -1,9 +1,14 @@
 import helmet from "helmet";
+import crypto from "node:crypto";
+import rateLimit from "express-rate-limit";
 import type { Request, Response, NextFunction } from "express";
 import { doubleCsrf } from "csrf-csrf";
 
-if (process.env.NODE_ENV === "production" && !process.env.CSRF_SECRET) {
-  console.warn("[SECURITY] CSRF_SECRET is not set. Using insecure fallback in production!");
+if (!process.env.CSRF_SECRET) {
+  const msg = "[SECURITY] CSRF_SECRET is not set. " + (process.env.NODE_ENV === "production"
+    ? "CSRF protection will be ineffective! Set CSRF_SECRET immediately."
+    : "Using fallback secret — set CSRF_SECRET for production.");
+  console.warn(msg);
 }
 
 // ── Helmet ──
@@ -27,7 +32,7 @@ export const securityHeaders = helmet({
 const isProduction = process.env.NODE_ENV === "production";
 
 const csrfUtils = doubleCsrf({
-  getSecret: () => process.env.CSRF_SECRET ?? "csrf-secret-change-in-production",
+  getSecret: () => process.env.CSRF_SECRET ?? (process.env.NODE_ENV === "production" ? crypto.randomBytes(32).toString("hex") : "csrf-secret-dev"),
   getSessionIdentifier: (req) => {
     const xff = req.headers["x-forwarded-for"];
     const ip = typeof xff === "string" ? xff.split(",")[0].trim() : undefined;
@@ -58,3 +63,21 @@ export function requestSizeLimiter(maxBytes = 1_048_576) {
     next();
   };
 }
+
+// ── Rate Limiters ──
+
+export const apiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "TOO_MANY_REQUESTS", message: "Too many requests. Please try again later." },
+});
+
+export const authLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "TOO_MANY_REQUESTS", message: "Too many login attempts. Please try again later." },
+});

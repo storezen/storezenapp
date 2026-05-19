@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { Truck, ArrowRight, Clock } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -57,7 +56,7 @@ export default function ShippingPage() {
   });
 
   return (
-    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
+    <div className="animate-fade-slide-in">
       <div className="mb-8 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
           <Truck className="h-6 w-6 text-emerald-600" />
@@ -118,11 +117,8 @@ export default function ShippingPage() {
       </div>
 
       {method === "manual" && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          className="mt-4"
-        >
+        <div className="overflow-hidden transition-all duration-300 ease-in-out">
+          <div className="mt-4">
           <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Delivery fee
           </label>
@@ -137,7 +133,7 @@ export default function ShippingPage() {
           <p className="mt-1 text-xs text-zinc-400">
             Charged to customers per order.
           </p>
-        </motion.div>
+        </div></div>
       )}
 
       <Button
@@ -157,6 +153,6 @@ export default function ShippingPage() {
           Skip shipping setup
         </button>
       </p>
-    </motion.div>
+    </div>
   );
 }

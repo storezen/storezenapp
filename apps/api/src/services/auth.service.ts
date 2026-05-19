@@ -150,10 +150,10 @@ export async function register(name: string, email: string, password: string) {
   });
 
   // Create Stripe customer (non-blocking)
-  createStripeCustomer({ id: result.user.id, name: result.user.name, email: result.user.email }).catch(() => {});
+  createStripeCustomer({ id: result.user.id, name: result.user.name, email: result.user.email }).catch((err) => logger.error({ err }, "Stripe customer creation failed"));
 
   // Send verification email (non-blocking)
-  sendVerificationEmail(result.user.id, result.user.email).catch(() => {});
+  sendVerificationEmail(result.user.id, result.user.email).catch((err) => logger.error({ err }, "Verification email send failed"));
 
   // Tokens outside transaction (no DB risk)
   const token = generateToken({

@@ -71,7 +71,7 @@ export async function syncAllShipmentStatuses(): Promise<{ scanned: number; upda
       svc.registerProviderWithConfig(shipment.courier, {
         apiKey,
         ...cfg,
-      } as Record<string, unknown>);
+      } as Parameters<typeof svc.registerProviderWithConfig>[1]);
     }
 
     try {

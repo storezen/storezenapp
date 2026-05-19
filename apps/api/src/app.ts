@@ -1,4 +1,4 @@
-import express, { type Express, type Request, type Response } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import pinoHttp from "pino-http";
@@ -8,7 +8,7 @@ import { logger } from "./lib/logger";
 import { initSentry, setupSentryErrorHandler } from "./lib/sentry";
 import { initCloudinary } from "./lib/cloudinary";
 import { corsMiddleware } from "./middlewares/cors";
-import { securityHeaders, doubleCsrfProtection as csrfProtection, requestSizeLimiter } from "./middlewares/security";
+import { securityHeaders, doubleCsrfProtection as csrfProtection, requestSizeLimiter, apiLimiter, authLimiter } from "./middlewares/security";
 import { initializeWhatsAppAutomation, initializeWebSocket } from "./services/orders";
 import { initializeCourierAdapters } from "./services/courierRegistry";
 import { initializeShippingService } from "./services/shipping";
@@ -23,14 +23,9 @@ export default app;
 // Trust Render's proxy for correct req.secure, req.protocol, req.ip
 app.set("trust proxy", 1);
 
-// Prevent process crashes from unhandled rejections
+// Unhandled rejection logging (process exit handled in index.ts)
 process.on("unhandledRejection", (reason) => {
   logger.error({ err: reason }, "Unhandled Promise rejection");
-});
-process.on("uncaughtException", (error) => {
-  logger.error({ err: error }, "Uncaught exception — crashing");
-  console.error("[FATAL]", error);
-  process.exit(1);
 });
 
 const httpServer = createServer(app);
@@ -54,7 +49,9 @@ io.use((socket, next) => {
       const payload = verifyToken(token);
       (socket as any).user = payload;
     }
-  } catch {}
+  } catch {
+    return next(new Error("Invalid token"));
+  }
   next();
 });
 
@@ -192,6 +189,8 @@ app.use(
 );
 app.use(securityHeaders);
 app.use(corsMiddleware);
+app.use("/api", apiLimiter);
+app.use("/api/auth", authLimiter);
 // Stripe webhook needs raw body — mount before express.json
 app.use("/api", stripeWebhookRouter);
 app.use(requestSizeLimiter());
@@ -226,7 +225,13 @@ app.use((req, res) => {
   }
 });
 
-// Sentry error handler (must be last error handler)
+// Sentry error handler
 setupSentryErrorHandler(app);
+
+// Global error handler (fallback when Sentry is disabled or misses errors)
+app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+  logger.error({ err, path: req.path, method: req.method }, "Unhandled error");
+  res.status(500).json({ error: "INTERNAL_ERROR", message: process.env.NODE_ENV === "production" ? "An unexpected error occurred" : err.message });
+});
 
 export { httpServer };

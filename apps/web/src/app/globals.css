@@ -230,3 +230,21 @@ body {
 .compact-list > * {
   @apply rounded-xl border border-zinc-200/80 bg-white p-4 shadow-sm;
 }
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.animate-fade-slide-in {
+  animation: fadeSlideIn 0.4s ease-out both;
+}
+
+@keyframes fadeScaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-scale-in {
+  animation: fadeScaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}

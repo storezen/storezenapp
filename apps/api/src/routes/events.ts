@@ -22,53 +22,63 @@ export const publicEventsRouter = Router();
 const VALID_EVENTS = new Set(["page_view", "product_view", "add_to_cart", "begin_checkout", "purchase"]);
 
 publicEventsRouter.post("/batch", async (req: Request, res: Response): Promise<void> => {
-  const { events } = req.body;
-  if (!Array.isArray(events) || events.length === 0) {
-    res.status(400).json({ error: "events array required" });
-    return;
+  try {
+    const { events } = req.body;
+    if (!Array.isArray(events) || events.length === 0) {
+      res.status(400).json({ error: "events array required" });
+      return;
+    }
+    if (events.length > 100) {
+      res.status(400).json({ error: "max 100 events per batch" });
+      return;
+    }
+    const ua = (req.headers["user-agent"] || "").slice(0, 500);
+    for (const ev of events) {
+      if (!ev.storeId || !ev.sessionId || !VALID_EVENTS.has(ev.eventType)) continue;
+      trackEvent({
+        storeId: ev.storeId,
+        sessionId: ev.sessionId.slice(0, 100),
+        eventType: ev.eventType,
+        productId: ev.productId,
+        orderId: ev.orderId,
+        url: typeof ev.url === "string" ? ev.url.slice(0, 1000) : undefined,
+        referrer: ev.referrer?.slice(0, 500) || (req.headers["referer"] as string)?.slice(0, 500) || undefined,
+        userAgent: ua,
+        metadata: ev.metadata || undefined,
+      });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    logger.error({ err }, "POST /events/batch error");
+    res.status(500).json({ error: "Failed to track events" });
   }
-  if (events.length > 100) {
-    res.status(400).json({ error: "max 100 events per batch" });
-    return;
-  }
-  const ua = (req.headers["user-agent"] || "").slice(0, 500);
-  for (const ev of events) {
-    if (!ev.storeId || !ev.sessionId || !VALID_EVENTS.has(ev.eventType)) continue;
-    trackEvent({
-      storeId: ev.storeId,
-      sessionId: ev.sessionId.slice(0, 100),
-      eventType: ev.eventType,
-      productId: ev.productId,
-      orderId: ev.orderId,
-      url: typeof ev.url === "string" ? ev.url.slice(0, 1000) : undefined,
-      referrer: ev.referrer?.slice(0, 500) || (req.headers["referer"] as string)?.slice(0, 500) || undefined,
-      userAgent: ua,
-      metadata: ev.metadata || undefined,
-    });
-  }
-  res.json({ ok: true });
 });
 
 publicEventsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
-  const { storeId, sessionId, eventType, productId, orderId, metadata } = req.body;
-  if (!storeId || !sessionId || !eventType) {
-    res.status(400).json({ error: "Missing required fields" });
-    return;
+  try {
+    const { storeId, sessionId, eventType, productId, orderId, metadata } = req.body;
+    if (!storeId || !sessionId || !eventType) {
+      res.status(400).json({ error: "Missing required fields" });
+      return;
+    }
+    if (!VALID_EVENTS.has(eventType)) {
+      res.status(400).json({ error: "Invalid event type" });
+      return;
+    }
+    trackEvent({
+      storeId,
+      sessionId: sessionId.slice(0, 100),
+      eventType: eventType as AnalyticsEventType,
+      productId,
+      orderId,
+      userAgent: (req.headers["user-agent"] || "").slice(0, 500),
+      metadata,
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    logger.error({ err }, "POST /events error");
+    res.status(500).json({ error: "Failed to track event" });
   }
-  if (!VALID_EVENTS.has(eventType)) {
-    res.status(400).json({ error: "Invalid event type" });
-    return;
-  }
-  trackEvent({
-    storeId,
-    sessionId: sessionId.slice(0, 100),
-    eventType: eventType as AnalyticsEventType,
-    productId,
-    orderId,
-    userAgent: (req.headers["user-agent"] || "").slice(0, 500),
-    metadata,
-  });
-  res.json({ ok: true });
 });
 
 // ── Authenticated routes ──

@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { Store, ArrowRight, Globe } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { authFetch } from "@/lib/api";
@@ -104,7 +103,7 @@ export default function BusinessPage() {
   const isValid = name.trim().length > 0;
 
   return (
-    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
+    <div className="animate-fade-slide-in">
       <div className="mb-8 text-center">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
           <Store className="h-6 w-6 text-emerald-600" />
@@ -245,6 +244,6 @@ export default function BusinessPage() {
           Skip, I&apos;ll do this later
         </button>
       </p>
-    </motion.div>
+    </div>
   );
 }

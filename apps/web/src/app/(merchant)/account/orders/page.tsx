@@ -48,6 +48,8 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
   const toast = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
 
   const initialLoadRef = useRef(true);
 
@@ -58,11 +60,11 @@ export default function OrdersPage() {
         const data = r as { orders?: Order[] };
         setOrders(data.orders ?? []);
         if (data.orders?.length === 0 && initialLoadRef.current) {
-          toast.info("No orders yet");
+          toastRef.current.info("No orders yet");
         }
       })
-      .catch((err) => {
-        toast.error("Failed to load orders");
+      .catch(() => {
+        toastRef.current.error("Failed to load orders");
         setOrders([]);
       })
       .finally(() => {
@@ -70,7 +72,7 @@ export default function OrdersPage() {
         setRefreshing(false);
         initialLoadRef.current = false;
       });
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     fetchOrders();

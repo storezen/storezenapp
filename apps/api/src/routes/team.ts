@@ -78,10 +78,11 @@ router.put("/:id/role", requirePermission("users:manage"), async (req, res) => {
       return res.status(400).json({ error: "Invalid role" });
     }
 
+    const id = req.params.id as string;
     const [member] = await db
       .select()
       .from(storeUsersTable)
-      .where(and(eq(storeUsersTable.id, req.params.id), eq(storeUsersTable.storeId, storeId)))
+      .where(and(eq(storeUsersTable.id, id), eq(storeUsersTable.storeId, storeId)))
       .limit(1);
     if (!member) return res.status(404).json({ error: "Member not found" });
     if (member.role === "owner") return res.status(403).json({ error: "Cannot change owner role" });
@@ -98,10 +99,11 @@ router.delete("/:id", requirePermission("users:remove"), async (req, res) => {
     const storeId = req.tenant?.storeId;
     if (!storeId) return res.status(400).json({ error: "No store context" });
 
+    const id2 = req.params.id as string;
     const [member] = await db
       .select()
       .from(storeUsersTable)
-      .where(and(eq(storeUsersTable.id, req.params.id), eq(storeUsersTable.storeId, storeId)))
+      .where(and(eq(storeUsersTable.id, id2), eq(storeUsersTable.storeId, storeId)))
       .limit(1);
     if (!member) return res.status(404).json({ error: "Member not found" });
     if (member.role === "owner") return res.status(403).json({ error: "Cannot remove owner" });

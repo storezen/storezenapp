@@ -114,7 +114,7 @@ async function main() {
     startScheduler();
     startEmailWorker();
     // Drain analytics event queue from Redis every 5s
-    setInterval(() => drainEventQueue().catch(() => {}), 5000);
+    setInterval(() => drainEventQueue().catch((err) => logger.error({ err }, "Event queue drain failed")), 5000);
   });
 }
 

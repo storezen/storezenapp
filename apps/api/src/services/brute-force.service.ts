@@ -45,5 +45,5 @@ export async function isBlocked(key: string): Promise<boolean> {
 
 export async function clearAttempts(key: string): Promise<void> {
   if (!redis || redis.status !== "ready") return;
-  await redis.del(`${PREFIX}${key}`).catch(() => {});
+  await redis.del(`${PREFIX}${key}`).catch((err) => logger.error({ err, key }, "Failed to clear brute force attempts"));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,58 +32,66 @@ const faqs = [
   },
 ];
 
+function FaqItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boolean; onToggle: () => void }) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-2xl border transition-colors duration-300",
+        isOpen
+          ? "border-emerald-600/30 bg-emerald-600/5"
+          : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
+      )}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center justify-between px-6 py-5 text-left"
+      >
+        <span className="text-base font-semibold text-white sm:text-lg">
+          {q}
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-5 w-5 shrink-0 text-zinc-400 transition-transform duration-300",
+            isOpen && "rotate-180 text-emerald-400"
+          )}
+        />
+      </button>
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: "easeInOut" }}
+          >
+            <div className="border-t border-zinc-800 px-6 pb-6 pt-4">
+              <p className="text-sm leading-relaxed text-zinc-400">
+                {a}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
     <div className="mx-auto max-w-3xl">
       <div className="space-y-3">
-        {faqs.map((faq, i) => {
-          const isOpen = openIndex === i;
-          return (
-            <div
-              key={i}
-              className={cn(
-                "overflow-hidden rounded-2xl border transition-colors duration-300",
-                isOpen
-                  ? "border-emerald-600/30 bg-emerald-600/5"
-                  : "border-zinc-800 bg-zinc-900/50 hover:border-zinc-700"
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => setOpenIndex(isOpen ? null : i)}
-                className="flex w-full items-center justify-between px-6 py-5 text-left"
-              >
-                <span className="text-base font-semibold text-white sm:text-lg">
-                  {faq.q}
-                </span>
-                <ChevronDown
-                  className={cn(
-                    "h-5 w-5 shrink-0 text-zinc-400 transition-transform duration-300",
-                    isOpen && "rotate-180 text-emerald-400"
-                  )}
-                />
-              </button>
-              <AnimatePresence>
-                {isOpen && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3, ease: "easeInOut" }}
-                  >
-                    <div className="border-t border-zinc-800 px-6 pb-6 pt-4">
-                      <p className="text-sm leading-relaxed text-zinc-400">
-                        {faq.a}
-                      </p>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })}
+        {faqs.map((faq, i) => (
+          <FaqItem
+            key={faq.q}
+            q={faq.q}
+            a={faq.a}
+            isOpen={openIndex === i}
+            onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+          />
+        ))}
       </div>
     </div>
   );

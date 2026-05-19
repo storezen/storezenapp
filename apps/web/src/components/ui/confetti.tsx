@@ -20,9 +20,18 @@ interface Particle {
 
 export function Confetti({ active = true }: { active?: boolean }) {
   const [particles, setParticles] = useState<Particle[]>([]);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
-    if (!active) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  useEffect(() => {
+    if (!active || reducedMotion) return;
     const items: Particle[] = Array.from({ length: 60 }, (_, i) => ({
       id: i,
       x: Math.random() * 100,
@@ -63,8 +72,10 @@ export function Confetti({ active = true }: { active?: boolean }) {
 
   if (particles.length === 0) return null;
 
+  if (reducedMotion) return null;
+
   return (
-    <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
+    <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden" aria-hidden="true">
       {particles.map((p) => (
         <div
           key={p.id}

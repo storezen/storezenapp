@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { cn, formatCurrency } from "@/lib/utils";
 
 type Props = {
@@ -14,35 +14,36 @@ type Props = {
 
 export function PriceRangeSlider({ min = 0, max = 50000, value, onChange, step = 500, className }: Props) {
   const [local, setLocal] = useState<[number, number]>(value);
+  const committedRef = useRef(value);
 
-  useEffect(() => {
-    setLocal(value);
-  }, [value]);
+  const display: [number, number] =
+    committedRef.current[0] !== value[0] || committedRef.current[1] !== value[1] ? value : local;
 
   function handleMin(e: React.ChangeEvent<HTMLInputElement>) {
-    const v = Math.min(Number(e.target.value), local[1] - step);
-    setLocal([v, local[1]]);
+    const v = Math.min(Number(e.target.value), display[1] - step);
+    setLocal([v, display[1]]);
   }
 
   function handleMax(e: React.ChangeEvent<HTMLInputElement>) {
-    const v = Math.max(Number(e.target.value), local[0] + step);
-    setLocal([local[0], v]);
+    const v = Math.max(Number(e.target.value), display[0] + step);
+    setLocal([display[0], v]);
   }
 
   const handleCommit = useCallback(() => {
+    committedRef.current = local;
     onChange(local);
   }, [local, onChange]);
 
-  const minPct = ((local[0] - min) / (max - min)) * 100;
-  const maxPct = ((local[1] - min) / (max - min)) * 100;
+  const minPct = ((display[0] - min) / (max - min)) * 100;
+  const maxPct = ((display[1] - min) / (max - min)) * 100;
 
   return (
     <div className={cn("space-y-3", className)}>
       {/* Labels */}
       <div className="flex items-center justify-between text-sm">
-        <span className="font-medium text-zinc-700">{formatCurrency(local[0])}</span>
+        <span className="font-medium text-zinc-700">{formatCurrency(display[0])}</span>
         <span className="text-zinc-300">—</span>
-        <span className="font-medium text-zinc-700">{local[1] >= max ? `${formatCurrency(local[1])}+` : formatCurrency(local[1])}</span>
+        <span className="font-medium text-zinc-700">{display[1] >= max ? `${formatCurrency(display[1])}+` : formatCurrency(display[1])}</span>
       </div>
 
       {/* Range track */}
@@ -62,7 +63,7 @@ export function PriceRangeSlider({ min = 0, max = 50000, value, onChange, step =
           min={min}
           max={max}
           step={step}
-          value={local[0]}
+          value={display[0]}
           onChange={handleMin}
           onMouseUp={handleCommit}
           onTouchEnd={handleCommit}
@@ -76,7 +77,7 @@ export function PriceRangeSlider({ min = 0, max = 50000, value, onChange, step =
           min={min}
           max={max}
           step={step}
-          value={local[1]}
+          value={display[1]}
           onChange={handleMax}
           onMouseUp={handleCommit}
           onTouchEnd={handleCommit}
@@ -92,11 +93,11 @@ export function PriceRangeSlider({ min = 0, max = 50000, value, onChange, step =
           <input
             type="number"
             min={min}
-            max={local[1] - step}
-            value={local[0]}
+            max={display[1] - step}
+            value={display[0]}
             onChange={(e) => {
-              const v = Math.max(min, Math.min(Number(e.target.value), local[1] - step));
-              setLocal([v, local[1]]);
+              const v = Math.max(min, Math.min(Number(e.target.value), display[1] - step));
+              setLocal([v, display[1]]);
             }}
             onBlur={handleCommit}
             className="mt-0.5 h-9 w-full rounded-lg border border-zinc-200 px-2 text-[12px] tabular-nums focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
@@ -107,12 +108,12 @@ export function PriceRangeSlider({ min = 0, max = 50000, value, onChange, step =
           <label className="text-[10px] font-medium text-zinc-500">Max</label>
           <input
             type="number"
-            min={local[0] + step}
+            min={display[0] + step}
             max={max}
-            value={local[1]}
+            value={display[1]}
             onChange={(e) => {
-              const v = Math.min(max, Math.max(Number(e.target.value), local[0] + step));
-              setLocal([local[0], v]);
+              const v = Math.min(max, Math.max(Number(e.target.value), display[0] + step));
+              setLocal([display[0], v]);
             }}
             onBlur={handleCommit}
             className="mt-0.5 h-9 w-full rounded-lg border border-zinc-200 px-2 text-[12px] tabular-nums focus:outline-none focus:ring-2 focus:ring-zinc-900/10"

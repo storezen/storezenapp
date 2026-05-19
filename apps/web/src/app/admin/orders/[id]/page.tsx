@@ -182,8 +182,8 @@ export default function AdminOrderDetailPage() {
           <div className="bg-zinc-900/60 rounded-xl border border-zinc-800 p-6">
             <h2 className="font-semibold text-zinc-100 mb-4">Order Items</h2>
             <div className="space-y-3">
-              {order.items?.map((item, index) => (
-                <div key={index} className="flex items-center gap-4 p-3 bg-zinc-800/40 rounded-lg">
+              {order.items?.map((item) => (
+                <div key={item.product_id || item.name} className="flex items-center gap-4 p-3 bg-zinc-800/40 rounded-lg">
                   <div className="w-14 h-14 bg-zinc-900/60 rounded-lg border flex items-center justify-center">
                     {item.image ? <img src={item.image} alt="" className="w-full h-full object-cover rounded-lg" /> : <Package className="h-5 w-5 text-zinc-300" />}
                   </div>

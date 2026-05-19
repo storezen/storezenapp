@@ -1,5 +1,3 @@
-"use client";
-
 const BADGES = [
   { icon: "🚚", title: "Fast Delivery", subtitle: "2-5 Business Days" },
   { icon: "💵", title: "Cash on Delivery", subtitle: "No Advance Payment" },

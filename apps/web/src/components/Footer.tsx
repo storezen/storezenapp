@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { MessageCircle, MapPin, Phone, Mail } from "lucide-react";
 import { STORE_NAME, WHATSAPP, PHONE } from "@/lib/constants";
 import { Separator } from "@/components/ui/separator";

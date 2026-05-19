@@ -37,6 +37,7 @@ import {
 import { findStoreById } from "../repositories/stores.repository";
 import { markCartsRecoveredForOrder } from "./abandoned-cart.service";
 import { parseVariantsJson, resolveStock, resolveUnitPrice } from "../lib/variants";
+import { logger } from "../lib/logger";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -77,176 +78,182 @@ function getDeliveryFeeByCity(city: string): number {
 export async function placeOrder(data: PlaceOrderInput) {
   if (data.items.length === 0) throw new Error("Order must contain at least one item");
 
-  // Fetch products
-  const products = await findProductsByIds(
-    data.storeId,
-    data.items.map((i) => i.productId),
-  );
+  return db.transaction(async (tx) => {
+    // Fetch products (consistent snapshot within transaction)
+    const products = await findProductsByIds(
+      data.storeId,
+      data.items.map((i) => i.productId),
+      tx,
+    );
 
-  const productMap = new Map(products.map((p) => [p.id, p]));
+    const productMap = new Map(products.map((p) => [p.id, p]));
 
-  // Validate stock
-  for (const item of data.items) {
-    const product = productMap.get(item.productId);
-    if (!product) throw new Error(`Product not found: ${item.productId}`);
-    const available = resolveStock(product, item.variantId);
-    if (available < item.quantity) {
-      throw new Error(`Insufficient stock for ${product.name}`);
-    }
-  }
-
-  // Build line items
-  const lineItems = data.items.map((item) => {
-    const product = productMap.get(item.productId)!;
-    const { unit, name: variantName } = resolveUnitPrice(product, item.variantId);
-    const hasVariants = parseVariantsJson(product.variants).length > 0;
-    const lineName = hasVariants && variantName ? `${product.name} (${variantName})` : product.name;
-
-    return {
-      productId: product.id,
-      name: lineName,
-      quantity: item.quantity,
-      unitPrice: unit,
-      lineTotal: unit * item.quantity,
-      variantId: item.variantId,
-      variantName: variantName ?? undefined,
-    };
-  });
-
-  // Calculate totals
-  const subtotal = lineItems.reduce((sum, i) => sum + i.lineTotal, 0);
-  const deliveryFee = getDeliveryFeeByCity(data.customerCity);
-
-  let discount = 0;
-  if (data.couponCode) {
-    const coupon = await findValidCoupon(data.storeId, data.couponCode);
-    if (coupon) {
-      const minOrder = Number(coupon.minOrder ?? 0);
-      if (subtotal >= minOrder) {
-        if (coupon.type === "percent") {
-          discount = (subtotal * Number(coupon.value)) / 100;
-        } else if (coupon.type === "fixed") {
-          discount = Number(coupon.value);
-        } else if (coupon.type === "free_delivery") {
-          discount = 0; // handled in delivery fee
-        } else if (coupon.type === "buy_x_get_y" && coupon.rules) {
-          const rules = coupon.rules as { buyProductIds?: string[]; buyQty?: number; getProductId?: string; getQty?: number };
-          // Find matching product in cart
-          for (const item of lineItems) {
-            if (rules.buyProductIds?.includes(item.productId) && item.quantity >= (rules.buyQty ?? 1)) {
-              const freeQty = Math.floor(item.quantity / (rules.buyQty ?? 1)) * (rules.getQty ?? 1);
-              discount = item.unitPrice * freeQty;
-              break;
-            }
-          }
-        }
-        discount = Math.max(0, Math.min(discount, subtotal));
-        await incrementCouponUsedCount(coupon.id);
+    // Validate stock
+    for (const item of data.items) {
+      const product = productMap.get(item.productId);
+      if (!product) throw new Error(`Product not found: ${item.productId}`);
+      const available = resolveStock(product, item.variantId);
+      if (available < item.quantity) {
+        throw new Error(`Insufficient stock for ${product.name}`);
       }
     }
-  }
 
-  const total = subtotal + deliveryFee - discount;
+    // Build line items
+    const lineItems = data.items.map((item) => {
+      const product = productMap.get(item.productId)!;
+      const { unit, name: variantName } = resolveUnitPrice(product, item.variantId);
+      const hasVariants = parseVariantsJson(product.variants).length > 0;
+      const lineName = hasVariants && variantName ? `${product.name} (${variantName})` : product.name;
 
-  // Resolve influencer
-  let influencerRefCode: string | null = null;
-  if (data.refCode) {
-    const normalized = data.refCode.trim().toUpperCase();
-    const [influencer] = await db
-      .select()
-      .from(influencersTable)
-      .where(
-        and(
-          eq(influencersTable.storeId, data.storeId),
-          eq(influencersTable.refCode, normalized),
-          eq(influencersTable.isActive, true)
-        )
-      )
-      .limit(1);
-    if (influencer) {
-      influencerRefCode = influencer.refCode;
-    }
-  }
-
-  // Create order using state machine
-  const orderId = randomUUID();
-  const initialState = ORDER_STATES.PENDING_CONFIRMATION;
-
-  const order = await createOrder({
-    id: orderId,
-    storeId: data.storeId,
-    customerName: data.customerName,
-    customerPhone: data.customerPhone,
-    customerCity: data.customerCity,
-    customerEmail: data.customerEmail ?? null,
-    customerAddress: data.customerAddress,
-    items: lineItems,
-    subtotal: String(subtotal),
-    deliveryFee: String(deliveryFee),
-    discount: String(discount),
-    total: String(total),
-    paymentMethod: data.paymentMethod ?? "cod",
-    paymentStatus: "pending",
-    orderStatus: initialState,
-    couponCode: data.couponCode ?? null,
-    refCode: influencerRefCode,
-    notes: data.notes ?? null,
-  });
-
-  // Reduce stock (parallelized across pool)
-  await Promise.all(data.items.map((item) =>
-    reduceProductOrVariantStock(item.productId, item.quantity, item.variantId),
-  ));
-
-  // Mark abandoned carts as recovered
-  try {
-    await markCartsRecoveredForOrder(data.storeId, data.customerPhone);
-  } catch {
-    // non-blocking
-  }
-
-  // Create conversation state for WhatsApp confirmation
-  await db.insert(conversationStateTable).values({
-    id: randomUUID(),
-    phone: normalizePhoneDigits(order.customerPhone),
-    orderId: order.id,
-    waitingFor: "order_confirmation",
-  });
-
-  // Emit order_created event
-  emitOrderEvent(
-    order.id,
-    data.storeId,
-    "order_created",
-    null,
-    initialState,
-    {
-      total: String(total),
-      items: lineItems.length,
-      paymentMethod: data.paymentMethod ?? "cod",
-    }
-  );
-
-  // Track referral order (non-blocking)
-  if (influencerRefCode) {
-    trackReferralOrder(influencerRefCode, data.storeId, order.id).catch(() => {});
-  }
-
-  // Track purchase event for analytics (non-blocking)
-  try {
-    trackEvent({
-      storeId: data.storeId,
-      sessionId: data.customerPhone,
-      eventType: "purchase",
-      orderId: order.id,
-      amount: total,
-      timestamp: Date.now(),
+      return {
+        productId: product.id,
+        name: lineName,
+        quantity: item.quantity,
+        unitPrice: unit,
+        lineTotal: unit * item.quantity,
+        variantId: item.variantId,
+        variantName: variantName ?? undefined,
+      };
     });
-  } catch {
-    // non-blocking
-  }
 
-  return order;
+    // Calculate totals
+    const subtotal = lineItems.reduce((sum, i) => sum + i.lineTotal, 0);
+    const deliveryFee = getDeliveryFeeByCity(data.customerCity);
+
+    let discount = 0;
+    if (data.couponCode) {
+      const coupon = await findValidCoupon(data.storeId, data.couponCode, tx);
+      if (coupon) {
+        const minOrder = Number(coupon.minOrder ?? 0);
+        if (subtotal >= minOrder) {
+          if (coupon.type === "percent") {
+            discount = (subtotal * Number(coupon.value)) / 100;
+          } else if (coupon.type === "fixed") {
+            discount = Number(coupon.value);
+          } else if (coupon.type === "free_delivery") {
+            discount = 0; // handled in delivery fee
+          } else if (coupon.type === "buy_x_get_y" && coupon.rules) {
+            const rules = coupon.rules as { buyProductIds?: string[]; buyQty?: number; getProductId?: string; getQty?: number };
+            // Find matching product in cart
+            for (const item of lineItems) {
+              if (rules.buyProductIds?.includes(item.productId) && item.quantity >= (rules.buyQty ?? 1)) {
+                const freeQty = Math.floor(item.quantity / (rules.buyQty ?? 1)) * (rules.getQty ?? 1);
+                discount = item.unitPrice * freeQty;
+                break;
+              }
+            }
+          }
+          discount = Math.max(0, Math.min(discount, subtotal));
+          await incrementCouponUsedCount(coupon.id, tx);
+        }
+      }
+    }
+
+    const total = subtotal + deliveryFee - discount;
+
+    // Resolve influencer
+    let influencerRefCode: string | null = null;
+    if (data.refCode) {
+      const normalized = data.refCode.trim().toUpperCase();
+      const [influencer] = await tx
+        .select()
+        .from(influencersTable)
+        .where(
+          and(
+            eq(influencersTable.storeId, data.storeId),
+            eq(influencersTable.refCode, normalized),
+            eq(influencersTable.isActive, true)
+          )
+        )
+        .limit(1);
+      if (influencer) {
+        influencerRefCode = influencer.refCode;
+      }
+    }
+
+    // Create order using state machine
+    const orderId = randomUUID();
+    const initialState = ORDER_STATES.PENDING_CONFIRMATION;
+
+    const order = await createOrder({
+      id: orderId,
+      storeId: data.storeId,
+      customerName: data.customerName,
+      customerPhone: data.customerPhone,
+      customerCity: data.customerCity,
+      customerEmail: data.customerEmail ?? null,
+      customerAddress: data.customerAddress,
+      items: lineItems,
+      subtotal: String(subtotal),
+      deliveryFee: String(deliveryFee),
+      discount: String(discount),
+      total: String(total),
+      paymentMethod: data.paymentMethod ?? "cod",
+      paymentStatus: "pending",
+      orderStatus: initialState,
+      couponCode: data.couponCode ?? null,
+      refCode: influencerRefCode,
+      notes: data.notes ?? null,
+    }, tx);
+
+    // Reduce stock (parallelized across pool)
+    await Promise.all(data.items.map((item) =>
+      reduceProductOrVariantStock(item.productId, item.quantity, item.variantId, tx),
+    ));
+
+    // ── Transaction ends here ──
+    // Non-critical side effects continue below after commit
+
+    // Mark abandoned carts as recovered
+    try {
+      await markCartsRecoveredForOrder(data.storeId, data.customerPhone);
+    } catch {
+      // non-blocking
+    }
+
+    // Create conversation state for WhatsApp confirmation
+    await db.insert(conversationStateTable).values({
+      id: randomUUID(),
+      phone: normalizePhoneDigits(order.customerPhone),
+      orderId: order.id,
+      waitingFor: "order_confirmation",
+    });
+
+    // Emit order_created event
+    emitOrderEvent(
+      order.id,
+      data.storeId,
+      "order_created",
+      null,
+      initialState,
+      {
+        total: String(total),
+        items: lineItems.length,
+        paymentMethod: data.paymentMethod ?? "cod",
+      }
+    );
+
+    // Track referral order (non-blocking)
+    if (influencerRefCode) {
+      trackReferralOrder(influencerRefCode, data.storeId, order.id).catch((err) => logger.error({ err }, "Referral order tracking failed"));
+    }
+
+    // Track purchase event for analytics (non-blocking)
+    try {
+      trackEvent({
+        storeId: data.storeId,
+        sessionId: data.customerPhone,
+        eventType: "purchase",
+        orderId: order.id,
+        amount: total,
+        timestamp: Date.now(),
+      });
+    } catch {
+      // non-blocking
+    }
+
+    return order;
+  });
 }
 
 // ── Update Order Status (State Machine) ─────────────────────────────────────
@@ -336,7 +343,7 @@ export async function updateStatus(
         .where(eq(influencersTable.id, influencer.id));
 
       // Log conversion in referral tracking
-      convertReferral(orderId, Number(updated.total ?? 0)).catch(() => {});
+      convertReferral(orderId, Number(updated.total ?? 0)).catch((err) => logger.error({ err }, "Referral conversion failed"));
     }
   }
 

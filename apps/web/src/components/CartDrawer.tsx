@@ -7,6 +7,7 @@ import { formatCurrency } from "@/lib/utils";
 import { useCart } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
 import { trackInitiateCheckout } from "@/lib/analytics";
+import { useEffect, useRef, useCallback } from "react";
 
 type Props = {
   open: boolean;
@@ -15,10 +16,28 @@ type Props = {
 
 export function CartDrawer({ open, onClose }: Props) {
   const { items, total, updateQty, removeItem } = useCart();
+  const drawerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (open) drawerRef.current?.focus();
+  }, [open]);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === "Escape") onClose();
+  }, [onClose]);
+
   const itemCount = items.reduce((sum, item) => sum + item.qty, 0);
   const delivery = total >= 2000 ? 0 : 200;
   const savings = delivery === 0 ? 200 : 0;
   const grandTotal = total + delivery;
+
+  const handleBackdropClick = useCallback(() => onClose(), [onClose]);
+  const handleClose = useCallback(() => onClose(), [onClose]);
+  const handleContinueShopping = useCallback(() => onClose(), [onClose]);
+  const handleCheckoutClick = useCallback(() => {
+    trackInitiateCheckout(grandTotal, itemCount);
+    onClose();
+  }, [grandTotal, itemCount, onClose]);
 
   return (
     <AnimatePresence>
@@ -31,20 +50,23 @@ export function CartDrawer({ open, onClose }: Props) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-            onClick={onClose}
+            onClick={handleBackdropClick}
             aria-hidden="true"
           />
 
           {/* Drawer */}
           <motion.aside
+            ref={drawerRef}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
+            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl focus:outline-none"
             role="dialog"
             aria-modal="true"
             aria-label="Shopping cart"
+            tabIndex={-1}
+            onKeyDown={handleKeyDown}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
@@ -61,8 +83,8 @@ export function CartDrawer({ open, onClose }: Props) {
                 </div>
               </div>
               <button
-                onClick={onClose}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                onClick={handleClose}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 p-1 -m-1"
                 aria-label="Close cart"
               >
                 <span className="text-lg leading-none font-light">&times;</span>
@@ -96,7 +118,7 @@ export function CartDrawer({ open, onClose }: Props) {
                   </motion.div>
                   <p className="text-[15px] font-semibold text-zinc-700">Your cart is empty</p>
                   <p className="mt-1 text-sm text-zinc-400">Add products to start shopping</p>
-                  <Link href="/products" onClick={onClose} className="mt-6">
+                  <Link href="/products" onClick={handleClose} className="mt-6">
                     <Button size="lg" className="gap-2">
                       Browse Products
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
@@ -118,7 +140,7 @@ export function CartDrawer({ open, onClose }: Props) {
                         {/* Image */}
                         <div className="h-22 w-22 shrink-0 overflow-hidden rounded-xl bg-zinc-50">
                           {item.image ? (
-                            <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                            <img src={item.image} alt={item.name} className="h-full w-full object-cover" loading="lazy" />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center">
                               <Package className="h-6 w-6 text-zinc-200" strokeWidth={1.5} />
@@ -143,7 +165,7 @@ export function CartDrawer({ open, onClose }: Props) {
                               <button
                                 type="button"
                                 onClick={() => updateQty(item.lineKey, Math.max(0, item.qty - 1))}
-                                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white hover:text-zinc-900"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white hover:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 p-2 -m-2"
                                 aria-label="Decrease quantity"
                               >
                                 <Minus className="h-3 w-3" strokeWidth={2.5} />
@@ -152,7 +174,7 @@ export function CartDrawer({ open, onClose }: Props) {
                               <button
                                 type="button"
                                 onClick={() => updateQty(item.lineKey, item.qty + 1)}
-                                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white hover:text-zinc-900"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-white hover:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 p-2 -m-2"
                                 aria-label="Increase quantity"
                               >
                                 <Plus className="h-3 w-3" strokeWidth={2.5} />
@@ -165,7 +187,7 @@ export function CartDrawer({ open, onClose }: Props) {
                         <button
                           type="button"
                           onClick={() => removeItem(item.lineKey)}
-                          className="self-start mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-300 transition-colors hover:bg-red-50 hover:text-red-500"
+                          className="self-start mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-300 transition-colors hover:bg-red-50 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/50 p-2 -m-2"
                           aria-label="Remove item"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
@@ -230,10 +252,7 @@ export function CartDrawer({ open, onClose }: Props) {
 
                   <Link
                     href="/checkout"
-                    onClick={() => {
-                      trackInitiateCheckout(grandTotal, itemCount);
-                      onClose();
-                    }}
+                    onClick={handleCheckoutClick}
                     className="block"
                   >
                     <Button className="w-full gap-2 text-base font-bold" size="xl">
@@ -242,8 +261,8 @@ export function CartDrawer({ open, onClose }: Props) {
                     </Button>
                   </Link>
                   <button
-                    onClick={onClose}
-                    className="mt-3 w-full text-center text-sm text-zinc-400 transition-colors hover:text-zinc-600"
+                    onClick={handleContinueShopping}
+                    className="mt-3 w-full text-center text-sm text-zinc-400 transition-colors hover:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:ring-offset-2 rounded-lg"
                   >
                     Continue shopping
                   </button>

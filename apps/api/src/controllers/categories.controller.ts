@@ -7,6 +7,10 @@ import {
   deleteStoreCategory,
 } from "../services/categories.service.js";
 
+function toSingleParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value ?? "";
+}
+
 const renameSchema = z.object({
   newName: z.string().min(1, "New category name is required"),
 });
@@ -34,7 +38,7 @@ export async function renameCategoryController(req: Request, res: Response) {
     const storeId = req.user?.storeId;
     if (!storeId) return res.status(401).json({ error: "Unauthorized" });
 
-    const oldName = req.params.name;
+    const oldName = toSingleParam(req.params.name);
     if (!oldName) return res.status(400).json({ error: "Category name is required" });
 
     const parsed = renameSchema.safeParse(req.body);
@@ -77,7 +81,7 @@ export async function deleteCategoryController(req: Request, res: Response) {
     const storeId = req.user?.storeId;
     if (!storeId) return res.status(401).json({ error: "Unauthorized" });
 
-    const name = req.params.name;
+    const name = toSingleParam(req.params.name);
     if (!name) return res.status(400).json({ error: "Category name is required" });
 
     await deleteStoreCategory(storeId, name);

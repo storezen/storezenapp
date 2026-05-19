@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, redirect } from "next/navigation";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -91,10 +91,13 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const [onboardingDismissed, setOnboardingDismissed] = useState(true);
   const [storesExpanded, setStoresExpanded] = useState(true);
 
-  useEffect(() => {
-    if (!loading && !user) router.push("/login");
-    if (!loading && user && user.plan === "admin") router.push("/admin");
-  }, [user, loading, router]);
+  // Render-time redirect (no flash)
+  if (!loading && !user) {
+    redirect("/login");
+  }
+  if (!loading && user && user.plan === "admin") {
+    redirect("/admin");
+  }
 
   useEffect(() => {
     if (user?.storeId) {
