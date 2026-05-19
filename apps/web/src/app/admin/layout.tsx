@@ -158,7 +158,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!user) return null;
+  if (!user) {
+    if (pathname === "/admin/login") return <>{children}</>;
+    return null;
+  }
 
   const renderSidebarContent = (collapsed: boolean) => (
     <>
