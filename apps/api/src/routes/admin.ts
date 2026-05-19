@@ -22,25 +22,24 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get("/admin/stats", getAdminStatsController);
-router.get("/admin/stores", listStoresController);
-router.put("/admin/stores/:id/toggle", toggleStoreController);
-router.put("/admin/stores/:id/plan", updateStorePlanController);
-router.get("/admin/users", listUsersController);
-router.put("/admin/users/:id/ban", toggleUserBanController);
-router.put("/admin/users/:id/plan", updateUserPlanController);
-router.get("/admin/products", listAllProductsController);
-router.get("/admin/settings", getPlatformSettingsController);
-router.put("/admin/settings", updatePlatformSettingsController);
-router.get("/admin/logs", getAuditLogsController);
-router.get("/admin/ping", (_req, res) => {
+router.get("/stats", getAdminStatsController);
+router.get("/stores", listStoresController);
+router.put("/stores/:id/toggle", toggleStoreController);
+router.put("/stores/:id/plan", updateStorePlanController);
+router.get("/users", listUsersController);
+router.put("/users/:id/ban", toggleUserBanController);
+router.put("/users/:id/plan", updateUserPlanController);
+router.get("/products", listAllProductsController);
+router.get("/settings", getPlatformSettingsController);
+router.put("/settings", updatePlatformSettingsController);
+router.get("/logs", getAuditLogsController);
+router.get("/ping", (_req, res) => {
   res.json({ pong: true });
 });
-
-router.get("/admin/feature-flags", listFeatureFlagsController);
-router.post("/admin/feature-flags", createFeatureFlagController);
-router.patch("/admin/feature-flags/:id", updateFeatureFlagController);
-router.delete("/admin/feature-flags/:id", deleteFeatureFlagController);
+router.get("/feature-flags", listFeatureFlagsController);
+router.post("/feature-flags", createFeatureFlagController);
+router.patch("/feature-flags/:id", updateFeatureFlagController);
+router.delete("/feature-flags/:id", deleteFeatureFlagController);
 
 export default router;
 
