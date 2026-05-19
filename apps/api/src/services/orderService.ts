@@ -8,8 +8,8 @@
 
 import { randomUUID } from "node:crypto";
 import { db, pool } from "../db";
-import { ordersTable, orderStatusHistoryTable, conversationStateTable, influencersTable } from "../db/schema";
-import { and, eq, desc } from "drizzle-orm";
+import { ordersTable, orderStatusHistoryTable, conversationStateTable, influencersTable, productsTable } from "../db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   OrderStateMachine,
   ORDER_STATES,
@@ -27,7 +27,6 @@ import {
   createOrder,
   findOrderById,
   findOrdersByStore,
-  findProductsByIds,
   findValidCoupon,
   getOrderStats,
   incrementCouponUsedCount,
@@ -78,10 +77,11 @@ function getDeliveryFeeByCity(city: string): number {
 export async function placeOrder(data: PlaceOrderInput) {
   if (data.items.length === 0) throw new Error("Order must contain at least one item");
 
-    const products = await findProductsByIds(
-      data.storeId,
-      data.items.map((i) => i.productId),
-    );
+    const pids = data.items.map((i) => i.productId);
+    const products = await db
+      .select()
+      .from(productsTable)
+      .where(and(eq(productsTable.storeId, data.storeId), inArray(productsTable.id, pids)));
 
     const productMap = new Map(products.map((p) => [p.id, p]));
 
