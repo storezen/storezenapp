@@ -142,9 +142,10 @@ export async function getOrderStats(storeId: string) {
 
 export async function findProductsByIds(storeId: string, ids: string[]) {
   if (ids.length === 0) return [];
+  const placeholders = ids.map((_, i) => `$${i + 2}`);
   const raw = await pool.query(
-    `SELECT * FROM "products" WHERE "store_id" = $1 AND "id" = ANY($2::uuid[])`,
-    [storeId, ids],
+    `SELECT * FROM "products" WHERE "store_id" = $1 AND "id" IN (${placeholders.join(", ")})`,
+    [storeId, ...ids],
   );
   return raw.rows;
 }
